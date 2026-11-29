@@ -21,10 +21,10 @@ SECTORS = {"film": "إنتاج أفلام", "fashion": "أزياء", "heritage":
 SECTORS_EN = {"film": "film production", "fashion": "fashion", "heritage": "heritage & exhibitions"}
 PHASES_AR = {"pre_production": "ما قبل الإنتاج", "production": "الإنتاج", "post_production": "ما بعد الإنتاج",
              "distribution": "التوزيع", "design": "التصميم", "show": "العرض", "marketing": "التسويق",
-             "research": "البحث", "build": "التنفيذ", "operation": "التشغيل"}
+             "research": "البحث", "build": "التنفيذ", "operation": "التشغيل", "full_project": "كامل المشروع"}
 PHASES_EN = {"pre_production": "pre-production", "production": "production", "post_production": "post-production",
              "distribution": "distribution", "design": "design", "show": "show", "marketing": "marketing",
-             "research": "research", "build": "build", "operation": "operation"}
+             "research": "research", "build": "build", "operation": "operation", "full_project": "full project"}
 CORE = ["sector", "budget", "funding", "city", "deadline"]
 ASK_ORDER = ["sector", "budget", "funding", "city", "deadline", "start_date"]
 MAX_TURNS = 6  # practical questions only; the idea / fund-fit exchange is not counted
@@ -433,10 +433,146 @@ def relocalize_question(st):
         st.question, st.quick_replies = style_prompt(lang)
     elif f == "budget" and st.budget_estimate:
         st.question, st.quick_replies = budget_question(st.budget_estimate, lang)
+    elif f == TEAM_MODE_FIELD:
+        st.question, st.quick_replies = team_mode_prompt(lang)
     elif f in (FIT_FIELD, IDEA_FIELD, FUNDING_FIELD):
         st.question, st.quick_replies = intake_prompt(f, lang)
     elif f in QUESTIONS:
         st.question, st.quick_replies = question_for(f, lang)
+
+
+# ---------------------------------------------------------------- 1b'. team composition: individuals vs company
+TEAM_MODE_FIELD = "team_mode"
+TM_INDIVIDUALS, TM_COMPANY, TM_ANY = "أفراد", "شركة كاملة", "ما يفرق / اقترح لي"
+TM_INDIVIDUALS_EN, TM_COMPANY_EN, TM_ANY_EN = "Individuals", "Full-service company", "No preference / suggest"
+TEAM_MODE_QUESTION = "هل تفضل تكوين الفريق من أفراد مستقلين أم التعاقد مع شركة كاملة؟"
+TEAM_MODE_QUESTION_EN = "Would you prefer building the team with independent individuals or hiring a full-service company?"
+TEAM_MODE_AR = {"individuals": "أفراد مستقلون", "company": "شركة تنفيذ كاملة", "hybrid": "مزيج: أفراد + شركة متخصصة"}
+TEAM_MODE_EN = {"individuals": "Independent individuals", "company": "Full-service company",
+                "hybrid": "Mixed: individuals + specialized agency"}
+ENTITY_AR = {"specialized_agency": "شركة متخصصة", "full_company": "شركة تنفيذ كاملة"}
+ENTITY_EN = {"specialized_agency": "Specialized Agency", "full_company": "Full-Service Company"}
+FULL_COMPANY_ROLE = "شركة تنفيذ كاملة"
+CUSTOM_REASON, CUSTOM_REASON_EN = "دور مخصص أضافه صاحب المشروع", "A custom role added by the project owner"
+# sector -> the specialized agency an individuals team still needs:
+# (role, phase, reason, reason_en, consequence, consequence_en)
+AGENCIES = {
+    "film": ("شركة ممثلين", "pre_production", "توفير الممثلين وتجارب الأداء (الكاستنج) وعقودهم",
+             "Supply the cast, run auditions (casting) and handle the actors' contracts",
+             "اختيار الممثلين بدون وكالة يطوّل الإنتاج ويرفع مخاطر الانسحاب",
+             "Casting without an agency drags out production and raises the risk of drop-outs"),
+    "fashion": ("شركة مودلز", "show", "توفير العارضات والعارضين وتجارب القياس وتنظيم دخولهم للمنصة",
+                "Supply the runway models, run fittings and manage their running order",
+                "العرض بدون وكالة مودلز يعرّضك لنقص العارضات أو عدم انسجام المقاسات",
+                "A show without a modeling agency risks missing models or mismatched sizes"),
+    "heritage": ("شركة نقل وتركيب القطع الفنية", "build", "نقل القطع التراثية وتغليفها وتركيبها بأمان مع التأمين",
+                 "Transport, pack and install the heritage pieces safely, with insurance",
+                 "القطع الأثرية تحتاج نقلاً وتأميناً متخصصاً وإلا تعرضت للتلف",
+                 "Artefacts need specialist handling and insurance or they risk damage"),
+}
+
+
+def team_mode_prompt(lang: str) -> tuple[str, list[str]]:
+    if lang == "en":
+        return TEAM_MODE_QUESTION_EN, [TM_INDIVIDUALS_EN, TM_COMPANY_EN, TM_ANY_EN]
+    return TEAM_MODE_QUESTION, [TM_INDIVIDUALS, TM_COMPANY, TM_ANY]
+
+
+def team_mode_value(t: str) -> str | None:
+    t, low = t.strip(), t.strip().lower()
+    if t in (TM_ANY, TM_ANY_EN) or any(w in t for w in ("ما يفرق", "مايفرق", "اقترح", "مزيج", "الاثنين")) \
+            or any(w in low for w in ("no preference", "suggest", "either", "both", "mix", "hybrid", "matter")):
+        return "hybrid"
+    if t in (TM_COMPANY, TM_COMPANY_EN) or "شركة" in t or any(w in low for w in ("company", "agency", "firm")):
+        return "company"
+    if t in (TM_INDIVIDUALS, TM_INDIVIDUALS_EN) or any(w in t for w in ("أفراد", "افراد", "مستقل", "فريلانس")) \
+            or any(w in low for w in ("individual", "freelanc", "independent")):
+        return "individuals"
+    return None
+
+
+def team_mode_ack(mode: str, sector: str | None, lang: str) -> str:
+    """One sentence on what the chosen mode means for this sector's team (shown right after the answer)."""
+    ag = AGENCIES.get(sector or "")
+    if lang == "en":
+        if mode == "company":
+            return ("Got it: Wasl will match one full-service company that covers the whole project in your sector, "
+                    "with its contact details and portfolio.")
+        lead = ("Got it: the team will be built from independent individuals" if mode == "individuals" else
+                "No problem: I'll build the core team from independent individuals")
+        return lead + (f", plus a {tr(ag[0], 'en').lower()} as a specialized agency inside the team, because "
+                       f"{SECTORS_EN.get(sector, 'such')} projects need one." if ag else ".")
+    if mode == "company":
+        return "تمام، بنطابق لك شركة تنفيذ كاملة تغطي المشروع كله في مجالك، مع بيانات تواصلها وأعمالها السابقة."
+    lead = "تمام، بنبني الفريق من أفراد مستقلين" if mode == "individuals" else "ولا يهمك، بنبني الفريق الأساسي من أفراد مستقلين"
+    return lead + (f"، ونضيف {ag[0]} كشركة متخصصة ضمن الفريق لأن مشاريع {SECTORS.get(sector, '')} تحتاجها."
+                   if ag else ".")
+
+
+def _ask_team_mode(st) -> bool:
+    return _ask(st, TEAM_MODE_FIELD, *team_mode_prompt(lang_of(st)))
+
+
+def _team_mode_turn(st, message: str):
+    v = team_mode_value(message)
+    picked = v is not None and (v != "hybrid" or message.strip() in (TM_ANY, TM_ANY_EN))
+    _set(st.card, TEAM_MODE_FIELD, v or "hybrid", "known" if picked else "assumed")
+    _notice(st, team_mode_ack(st.card.team_mode.value, st.card.sector.value, lang_of(st)))
+
+
+def mode_label(mode: str | None, lang: str) -> str:
+    return (TEAM_MODE_EN if lang == "en" else TEAM_MODE_AR).get(mode or "", "")
+
+
+def entity_label(entity_type: str | None, lang: str) -> str:
+    return (ENTITY_EN if lang == "en" else ENTITY_AR).get(entity_type or "", "")
+
+
+def team_composition(needs: list[Need], mode: str | None, lang: str) -> str:
+    """Plain sentence on who makes up the team (used by the brief, the Explainer and the Advisor)."""
+    en = lang == "en"
+    ag = [need_text(n, lang)["role"] for n in needs if n.entity_type == "specialized_agency"]
+    cu = [need_text(n, lang)["role"] for n in needs if n.custom]
+    if any(n.entity_type == "full_company" for n in needs):
+        s = ("One full-service company delivers the whole project with its own crew" if en
+             else "شركة تنفيذ كاملة واحدة تنفذ المشروع كله بطاقمها")
+    else:
+        ind = sum(1 for n in needs if not n.entity_type and not n.custom)
+        s = f"{ind} independent individual(s)" if en else f"{ind} من الأفراد المستقلين"
+        if ag:
+            s += f" plus a specialized agency ({', '.join(ag)})" if en else f" مع شركة متخصصة ({'، '.join(ag)})"
+        if mode == "hybrid":
+            s += ("; a single full-service company is also possible if you prefer one contract" if en
+                  else "، وتقدر تتعاقد مع شركة تنفيذ كاملة بدلاً منهم إذا تفضّل عقداً واحداً")
+    if cu:
+        s += f", and custom role(s) you added: {', '.join(cu)}" if en else f"، وأدوار مخصصة أضفتها: {'، '.join(cu)}"
+    return s + "."
+
+
+def apply_team_mode(needs: list[Need], card: ProjectCard, pb: dict) -> list[Need]:
+    """company: one full-service company role covering the whole project (its scope lists the drafted roles).
+    individuals / hybrid: the individual roles + the sector's specialized agency (casting, modeling, art handling)."""
+    mode, sector = card.team_mode.value, card.sector.value
+    start, end = card.start_date.value, card.deadline.value
+    if mode == "company" and needs:
+        roles = [n.role for n in needs]
+        return [Need(id="fc1", role=FULL_COMPANY_ROLE, sector=sector, entity_type="full_company",
+                     reason="تنفيذ المشروع كاملاً عبر شركة واحدة تغطي: " + "، ".join(roles),
+                     reason_en="Deliver the whole project through one company covering: "
+                               + ", ".join(need_text(n, "en")["role"] for n in needs),
+                     consequence_if_ignored="بدون شركة منفذة تحتاج تتعاقد مع كل فرد على حدة وتدير التنسيق بنفسك",
+                     consequence_en="Without a delivery company you contract and coordinate every member yourself",
+                     importance=1.0, confidence=0.9, phase="full_project", phase_window=(start, end),
+                     remote_ok=True, mentioned=True)]
+    ag = AGENCIES.get(sector or "")
+    if mode in ("individuals", "hybrid") and ag and not any(n.entity_type for n in needs):
+        role, phase, why, why_en, cons, cons_en = ag
+        win = next((n.phase_window for n in needs if n.phase == phase), None) or \
+            _phase_windows(pb.get("phases") or [phase], start, end).get(phase, (start, end))
+        needs = needs + [Need(id="ag1", role=role, sector=sector, entity_type="specialized_agency", reason=why,
+                              reason_en=why_en, consequence_if_ignored=cons, consequence_en=cons_en, importance=0.7,
+                              confidence=0.85, phase=phase, phase_window=win, remote_ok=True, mentioned=False)]
+    return needs
 
 
 # ---------------------------------------------------------------- 1c. fund fit, budget estimate, funding
@@ -546,7 +682,8 @@ def fit_check(llm, idea: str, lang: str = "ar") -> FitOut:
 
 def _price_band(role: str, sector: str, prs: dict) -> tuple[float, float]:
     key = role.split()[:2]
-    hits = [p for p in prs.values() if sector in p.sectors and all(w in " ".join(p.specialties) for w in key)]
+    hits = [p for p in prs.values() if sector in p.sectors and p.entity_type in (None, "individual")
+            and all(w in " ".join(p.specialties) for w in key)]
     if not hits:
         return 12000.0, 20000.0
     return sum(p.price_min for p in hits) / len(hits), sum(p.price_max for p in hits) / len(hits)
@@ -677,6 +814,8 @@ def _next_step(llm, st, today: date, prs: dict, out) -> bool:
         if card.show_date.value is None or (card.start_date.value and card.show_date.value < card.start_date.value):
             _set(card, "show_date", card.deadline.value, "assumed")  # launch on delivery unless told otherwise
         st.pending_field, st.question, st.quick_replies = None, None, []
+        if card.team_mode.status == "missing":  # individuals vs a full-service company (not a capped question)
+            return _ask_team_mode(st)
         if card.style.status == "missing":
             return _ask_style(st)
         return True
@@ -698,7 +837,7 @@ def _next_step(llm, st, today: date, prs: dict, out) -> bool:
 def clarify(llm, st, message: str, today: date, prs: dict | None = None) -> bool:
     """One Clarifier turn. Mutates st (card, pending_field, question, quick_replies, notices). Returns True when
     intake is done. Order: idea -> preliminary fund fit -> practical questions (the budget question carries a grounded
-    estimate, then the funding choice) -> work style. Every text it produces is in the session's UI language."""
+    estimate, then the funding choice) -> team composition (individuals / full company) -> work style. Every text it produces is in the session's UI language."""
     prs, lang = prs or {}, lang_of(st)
     st.notices = []
     st.history.append({"role": "user", "text": message})
@@ -707,6 +846,10 @@ def clarify(llm, st, message: str, today: date, prs: dict | None = None) -> bool
         _style_turn(llm, st, message)
         st.pending_field, st.question, st.quick_replies = None, None, []
         return True
+    if f == TEAM_MODE_FIELD:
+        _team_mode_turn(st, message)
+        st.pending_field, st.question, st.quick_replies = None, None, []
+        return _ask_style(st) if card.style.status == "missing" else True
     if f == FIT_FIELD and _wants_revise(t):
         return _ask(st, IDEA_FIELD, *intake_prompt(IDEA_FIELD, lang))
     if f == FIT_FIELD and _wants_go(t):
@@ -956,13 +1099,15 @@ def requirements(llm, st) -> list[Need]:
                           consequence_en="" if has_ar(cons_en) else cons_en,
                           importance=d.importance, confidence=d.confidence, phase=d.phase, phase_window=(a, b),
                           remote_ok=d.remote_ok, mentioned=d.mentioned))
-    return needs
+    return apply_team_mode(needs, card, pb)
 
 
 def need_text(n: Need, lang: str) -> dict:
     """Display texts of one need in the UI language (Arabic stays canonical)."""
     if lang != "en":
         return {"role": n.role, "reason": n.reason, "consequence_if_ignored": n.consequence_if_ignored}
+    if n.custom:  # typed by the project owner: shown exactly as written
+        return {"role": n.role, "reason": n.reason_en or CUSTOM_REASON_EN, "consequence_if_ignored": n.consequence_en}
     reason = n.reason_en or tr(n.reason, "en")
     cons = n.consequence_en or tr(n.consequence_if_ignored, "en")
     role = tr(n.role, "en")
@@ -1065,7 +1210,11 @@ explaining why they fit their role. Use ONLY the facts given: their past_works (
 «»), is_rising_talent, collaborators_in_team and score_breakdown. Never mention any person or work not present in
 the facts. Key `explanations` by need_id. If a member has `out_of_scope` (not null), end their explanation with one
 short, friendly sentence saying their fee includes a small extra (the given surcharge) because the work is outside
-their usual scope, e.g. "وأُضيفت إضافة بسيطة على الأتعاب لكونه خارج نطاق عمله المعتاد". If `need_brief_intro` is
+their usual scope, e.g. "وأُضيفت إضافة بسيطة على الأتعاب لكونه خارج نطاق عمله المعتاد". `entity_type` tells who fills
+the role: "specialized_agency" -> present it as a specialized agency (شركة متخصصة) that supplies that service to the
+team; "full_company" -> a full-service company (شركة تنفيذ كاملة) whose own crew covers every role in `services`;
+`custom_role` true -> a role the owner added themselves for a person they know. `project.team_composition` explains
+the team setup: mention it in `brief_intro`. If `need_brief_intro` is
 true, also write `brief_intro`: 2-3 sentences in Arabic summarising the project for a message to the team (no names).""" + NO_EMOJI
 
 EXPLAINER_SYS_EN = """You are the Explainer for Wasl. For each member write 1-2 concise sentences in plain ENGLISH
@@ -1074,8 +1223,12 @@ inside «»), is_rising_talent, collaborators_in_team and score_breakdown. Write
 any person or work not present in the facts. Key `explanations` by need_id. If a member has `out_of_scope` (not
 null), end their explanation with one short, friendly sentence saying their fee includes a small extra (the given
 surcharge) because the work is outside their usual scope, e.g. "A small extra was added to the fee because this is
-outside their usual work scope." If `need_brief_intro` is true, also write `brief_intro`: 2-3 sentences in English
-summarising the project for a message to the team (no names). English only — no Arabic words or script.""" + NO_EMOJI
+outside their usual work scope." `entity_type` tells who fills the role: "specialized_agency" -> present it as a
+specialized agency that supplies that service to the team; "full_company" -> a full-service company whose own crew
+covers every role in `services`; `custom_role` true -> a role the owner added themselves for a person they know.
+`project.team_composition` explains the team setup: mention it in `brief_intro`. If `need_brief_intro` is true, also
+write `brief_intro`: 2-3 sentences in English summarising the project for a message to the team (no names). English
+only — no Arabic words or script.""" + NO_EMOJI
 
 OOS_MARK = "خارج نطاق عمله المعتاد"
 OOS_MARK_EN = "outside their usual work scope"
@@ -1090,7 +1243,9 @@ def member_facts(nid: str, need: Need, p: Practitioner, c: Candidate | None, tea
             "is_rising_talent": p.is_rising_talent,
             "collaborators_in_team": [L(prs[x].name) for x in sorted(p.collaborators & team_ids) if x in prs],
             "score_breakdown": c.score_breakdown.model_dump() if c else None,
-            "lang": lang,
+            "lang": lang, "entity_type": p.entity_type if p.entity_type != "individual" else None,
+            "entity_label": entity_label(p.entity_type, lang), "custom_role": need.custom,
+            "services": [L(x) for x in p.services],
             "out_of_scope": {"surcharge_sar": oos.surcharge, "reason": oos.reason,
                              "note": oos.note_en if lang == "en" else oos.note_ar} if oos else None}
 
@@ -1105,6 +1260,14 @@ def _with_oos_note(text: str, f: dict) -> str:
 def template_explanation_en(f: dict) -> str:
     w = f["past_works"][0] if f["past_works"] else None
     s = f"{f['name']} ({f['city']}) is a good fit for the {f['role']} role"
+    if f.get("entity_type") == "specialized_agency":
+        s = f"{f['name']} ({f['city']}) is a specialized agency that covers the {f['role']} service for the team"
+    elif f.get("entity_type") == "full_company":
+        s = f"{f['name']} ({f['city']}) is a full-service company that delivers the whole project"
+        if f.get("services"):
+            s += f" with its own crew ({', '.join(f['services'])})"
+    elif f.get("custom_role"):
+        s = f"{f['name']} takes the custom role “{f['role']}” that you added"
     if w:
         s += f"; their work includes «{w['title']}» ({w['year']}) as {w['role']}"
     if f["is_rising_talent"]:
@@ -1122,6 +1285,14 @@ def template_explanation(f: dict) -> str:
         return template_explanation_en(f)
     w = f["past_works"][0] if f["past_works"] else None
     s = f"{f['name']} ({f['city']}) مناسب لدور {f['role']}"
+    if f.get("entity_type") == "specialized_agency":
+        s = f"{f['name']} ({f['city']}) شركة متخصصة تغطي خدمة {f['role']} للفريق"
+    elif f.get("entity_type") == "full_company":
+        s = f"{f['name']} ({f['city']}) شركة تنفيذ كاملة تنفذ المشروع كله"
+        if f.get("services"):
+            s += f" بطاقمها ({'، '.join(f['services'])})"
+    elif f.get("custom_role"):
+        s = f"{f['name']} يتولى الدور المخصص “{f['role']}” اللي أضفته"
     if w:
         s += f"، ومن أعماله «{w['title']}» ({w['year']}) بدور {w['role']}"
     if f["is_rising_talent"]:
@@ -1171,6 +1342,9 @@ present in the context; never invent people, works or prices. You can explain th
 members, suggest how to sequence phases, flag risks, advise on contracts/permits, and propose adjustments — for
 changes to budget, schedule, remote work, swapping or pinning a member, tell the user exactly which control to use
 (شريط «ماذا لو؟» للميزانية/الجدول/العمل عن بُعد، زر «محاكاة رفض العضو» للتبديل بالبديل، «اقترح عضواً» للتثبيت).
+`team_mode` and `team_composition` say how the team is built (independent individuals, a specialized agency such
+as a casting or modeling agency inside the team, or one full-service company); each team member carries `entity`
+(its kind) — explain that composition plainly when asked who is on the team or why a company is included.
 Give 0-3 short follow-up quick_replies the user might tap next (Arabic).
 If `lang` is "en": answer and quick_replies in clear English ONLY (no Arabic words or script), refer to the controls
 as the "What if?" bar, the "Simulate decline" button and "Suggest a member", and use member names exactly as given.""" + NO_EMOJI
@@ -1184,6 +1358,9 @@ def _fallback_advice_en(ctx: dict, question: str) -> AdvisorOut:
                      f"(SAR {b.get('remaining', 0):,} remaining).")
         lines += [f"- {m['role']}: {m['member']} ~SAR {m['cost']:,}" + (" (includes a small out-of-scope extra)"
                                                                        if m.get("out_of_scope") else "") for m in team]
+    elif any(w in q for w in ("team", "agency", "company", "who", "casting", "model")) and ctx.get("team_composition"):
+        lines.append(f"Team setup ({ctx.get('team_mode_label') or 'not set'}): {ctx['team_composition']}")
+        lines += [f"- {m['role']}: {m['member']}" + (f" [{m['entity']}]" if m.get("entity") else "") for m in team]
     elif any(w in q for w in ("permit", "licen", "approval", "تصريح", "تصاريح")):
         ps = ctx.get("playbook", {}).get("permits", [])
         lines.append("Permits usually required: " + (", ".join(ps) if ps else "no permits are recorded for this sector."))
@@ -1211,6 +1388,9 @@ def _fallback_advice(ctx: dict, question: str) -> AdvisorOut:
                      f"(المتبقي {b.get('remaining', 0):,} ريال).")
         lines += [f"- {m['role']}: {m['member']} ~{m['cost']:,} ريال" + (" (تشمل إضافة بسيطة لكونه خارج نطاق عمله المعتاد)"
                                                                           if m.get("out_of_scope") else "") for m in team]
+    elif any(w in q for w in ("الفريق", "فريق", "شركة", "وكالة", "ممثلين", "مودلز", "مين")) and ctx.get("team_composition"):
+        lines.append(f"تكوين الفريق ({ctx.get('team_mode_label') or 'غير محدد'}): {ctx['team_composition']}")
+        lines += [f"- {m['role']}: {m['member']}" + (f" [{m['entity']}]" if m.get("entity") else "") for m in team]
     elif any(w in q for w in ("تصريح", "تصاريح", "رخص", "permit")):
         ps = ctx.get("playbook", {}).get("permits", [])
         lines.append("التصاريح المطلوبة عادةً: " + ("، ".join(ps) if ps else "لا توجد تصاريح مسجلة لهذا القطاع."))
@@ -1275,6 +1455,8 @@ def check_team(res: SolveResult, needs: list[Need], budget: int | None, city: st
                 issues.append(f"{n.id}: {kind} {x} location mismatch")
             elif flagged and (in_scope or t.out_of_scope[n.id].surcharge <= 0):
                 issues.append(f"{n.id}: out-of-scope flag inconsistent")
+        if n.entity_type and pid in prs and n.id not in pinned and prs[pid].entity_type != n.entity_type:
+            issues.append(f"{n.id}: assigned {pid} is not a {n.entity_type}")
         if t.backups.get(n.id) == pid:
             issues.append(f"{n.id}: backup equals primary")
     if len(set(t.assignments.values())) < len(t.assignments):

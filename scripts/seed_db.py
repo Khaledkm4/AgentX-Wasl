@@ -1,5 +1,5 @@
-"""Seed SQLite with ~35 synthetic (is_demo=True) Arabic practitioner profiles + precomputed embeddings.
-All names and works are invented."""
+"""Seed SQLite with ~35 synthetic (is_demo=True) Arabic practitioner profiles, 6 specialized agencies (casting,
+modeling, art handling) and 6 full-service companies, + precomputed embeddings. All names and works are invented."""
 import sys
 from collections import Counter
 from datetime import date
@@ -143,6 +143,81 @@ RAW = [
       w("طريق البخور", 2024, "إضاءة المعرض", "إضاءة القطع الأثرية في معرض متنقل.", ["h01"])], True, False),
 ]
 
+# ---- Entities (type="company"): specialized agencies that an individuals team includes for one service
+# (casting for film, models for fashion, art handling for heritage) and full-service companies that deliver a whole
+# project with their own crew. Same tuple layout as RAW + (entity_type, services).
+FILM_CREW = ["مخرج", "مدير تصوير", "مهندس صوت", "مونتير", "باحث محتوى", "ملون ومصحح ألوان"]
+FASHION_CREW = ["مصمم أزياء", "منسق عروض أزياء", "مصمم إضاءة مسرحية", "خبير أزياء تراثية", "مصور أزياء", "خياط ومنفذ"]
+HERITAGE_CREW = ["مصمم معارض", "باحث تراث وأمين متحف", "منفذ ديكور وتجهيزات", "مصمم جرافيك ولوحات تعريفية",
+                 "مطور تجارب تفاعلية", "مرشد ثقافي"]
+ENTITIES = [
+    # specialized agencies
+    ("a01", "وكالة نجوم للممثلين", "company", ["شركة ممثلين", "اختيار الممثلين (كاستنج)", "إدارة مواهب التمثيل"], ["film"],
+     "الرياض", True, 9000, 15000, ALL,
+     [w("وجوه من الحارة", 2024, "كاستنج", "اختيار ممثلين غير محترفين من أهالي الأحياء لفيلم قصير."),
+      w("تجارب أداء الرياض", 2025, "كاستنج", "تنظيم تجارب أداء لأكثر من مئتي ممثل لمسلسل محلي.")], True, False,
+     "specialized_agency", []),
+    ("a02", "كاستنج الساحل", "company", ["شركة ممثلين", "اختيار الممثلين (كاستنج)", "ممثلون ثانويون"], ["film"],
+     "جدة", True, 8000, 13000, ALL,
+     [w("حكايا البلد", 2023, "كاستنج", "توفير ممثلين ثانويين لمشاهد جدة التاريخية."),
+      w("موسم البحر", 2024, "كاستنج", "اختيار ممثلين لإعلانات مهرجان صيفي.")], False, False,
+     "specialized_agency", []),
+    ("a03", "وكالة رواء للمودلز", "company", ["شركة مودلز", "توفير عارضات وعارضين", "تجارب القياس"], ["fashion"],
+     "الرياض", True, 10000, 16000, ALL,
+     [w("منصة الرياض", 2024, "وكالة مودلز", "توفير ثلاثين عارضة وتنظيم تجارب القياس لعرض أزياء."),
+      w("خطوة", 2025, "وكالة مودلز", "عارضون وعارضات لحملة مجموعة أزياء معاصرة.")], True, False,
+     "specialized_agency", []),
+    ("a04", "مودلز الشرقية", "company", ["شركة مودلز", "توفير عارضات وعارضين"], ["fashion"],
+     "الدمام", True, 8000, 14000, ALL,
+     [w("عرض الكورنيش", 2024, "وكالة مودلز", "توفير العارضات لعرض أزياء على الواجهة البحرية."),
+      w("أزياء التخرج", 2023, "وكالة مودلز", "عارضات لعرض تخرج طالبات التصميم.")], False, False,
+     "specialized_agency", []),
+    ("a05", "ناقل لنقل القطع الفنية", "company", ["شركة نقل وتركيب القطع الفنية", "تغليف وتأمين المقتنيات",
+                                                   "تركيب المعروضات"], ["heritage"],
+     "الرياض", True, 8000, 14000, ALL,
+     [w("رحلة المقتنيات", 2024, "نقل وتركيب", "نقل وتركيب قطع أثرية لمعرض متنقل مع التأمين."),
+      w("فتارين المتحف", 2023, "نقل وتركيب", "تغليف ونقل مقتنيات متحف محلي.")], True, False,
+     "specialized_agency", []),
+    ("a06", "أمان للمقتنيات", "company", ["شركة نقل وتركيب القطع الفنية", "تغليف وتأمين المقتنيات"], ["heritage"],
+     "جدة", True, 7000, 12000, ALL,
+     [w("كنوز البلد", 2024, "نقل وتركيب", "نقل قطع تراثية من بيوت جدة التاريخية إلى قاعة العرض."),
+      w("أرشيف الحجر", 2022, "نقل وتركيب", "تغليف وتوثيق القطع الحجرية قبل نقلها.")], False, False,
+     "specialized_agency", []),
+    # full-service companies
+    ("c01", "مجموعة الرواة للإنتاج السينمائي", "company", ["شركة إنتاج سينمائي متكاملة", "إنتاج أفلام وثائقية",
+                                                          "إخراج وتصوير ومونتاج"], ["film"],
+     "الرياض", True, 95000, 135000, ALL,
+     [w("أرض الحرف", 2024, "شركة الإنتاج", "إنتاج فيلم وثائقي كامل عن الحرف السعودية من الفكرة إلى العرض."),
+      w("ذاكرة الواحة", 2023, "شركة الإنتاج", "إنتاج سلسلة وثائقية من أربع حلقات عن الواحات.")], True, False,
+     "full_company", FILM_CREW),
+    ("c02", "استوديوهات الأفق الشرقي", "company", ["شركة إنتاج سينمائي متكاملة", "إنتاج أفلام قصيرة"], ["film"],
+     "الدمام", True, 80000, 115000, ALL,
+     [w("صيادو الخليج", 2024, "شركة الإنتاج", "إنتاج فيلم وثائقي قصير عن صيد اللؤلؤ بطاقم كامل."),
+      w("أصوات الشرقية", 2022, "شركة الإنتاج", "إنتاج فيلم قصير عن الفنون الشعبية في المنطقة الشرقية.")], False, False,
+     "full_company", FILM_CREW),
+    ("c03", "دار الحرير للإنتاج والعروض", "company", ["شركة تنفيذ عروض أزياء متكاملة", "تصميم وتنفيذ مجموعات",
+                                                     "إدارة عروض الأزياء"], ["fashion"],
+     "الرياض", True, 100000, 140000, ALL,
+     [w("ليلة السدو", 2024, "الشركة المنفذة", "تنفيذ عرض أزياء كامل من التصميم والخياطة إلى المنصة والتصوير."),
+      w("موسم نجد", 2023, "الشركة المنفذة", "إنتاج مجموعة وعرض أزياء بطابع تراثي معاصر.")], True, False,
+     "full_company", FASHION_CREW),
+    ("c04", "منصة جدة للأزياء المتكاملة", "company", ["شركة تنفيذ عروض أزياء متكاملة", "إدارة عروض الأزياء"], ["fashion"],
+     "جدة", True, 85000, 120000, ALL,
+     [w("عرض الرواشين", 2024, "الشركة المنفذة", "تنفيذ عرض أزياء في جدة التاريخية بطاقم كامل."),
+      w("صيف البحر الأحمر", 2023, "الشركة المنفذة", "إنتاج مجموعة صيفية وعرضها في فعالية ساحلية.")], False, False,
+     "full_company", FASHION_CREW),
+    ("c05", "متون للمعارض والمتاحف", "company", ["شركة تنفيذ معارض ومتاحف متكاملة", "تصميم وتنفيذ أجنحة تراثية"],
+     ["heritage"], "الرياض", True, 85000, 120000, ALL,
+     [w("جناح الطيب", 2024, "الشركة المنفذة", "تصميم وبحث وتنفيذ جناح تراثي كامل مع اللوحات والإرشاد."),
+      w("معرض الدروب", 2023, "الشركة المنفذة", "تنفيذ معرض متنقل عن طرق القوافل من البحث إلى التشغيل.")], True, False,
+     "full_company", HERITAGE_CREW),
+    ("c06", "واحة التراث للحلول المتحفية", "company", ["شركة تنفيذ معارض ومتاحف متكاملة", "تجهيز وتشغيل المعارض"],
+     ["heritage"], "العلا", True, 75000, 105000, ALL,
+     [w("بوابة دادان", 2024, "الشركة المنفذة", "تنفيذ معرض تعريفي عن دادان بالتصميم والتجهيز والتشغيل."),
+      w("واحة العلا", 2022, "الشركة المنفذة", "تجهيز ركن متحفي عن الواحة مع البطاقات التعريفية.")], False, True,
+     "full_company", HERITAGE_CREW),
+]
+
 # project title -> local photo in src/wasl/static/portfolio/ (fetched once by scripts/fetch_portfolio_images.py).
 # Keyed by title so a project shared by several collaborators shows the same photo on each of their portfolios.
 IMAGES = {
@@ -162,6 +237,15 @@ IMAGES = {
     "سوق المناخة": "heritage-market-stalls", "دليل المتحف": "national-museum", "خطوط دادان": "ancient-script",
     "هوية مهرجان محلي": "festival-identity", "مقتنيات الواحة": "museum-vitrine", "سجل العلا": "camel-caravan",
     "حرفة": "pottery-wheel", "ملصق مهرجان الفيلم": "film-festival",
+    # agencies / full-service companies reuse the closest existing photo (no new downloads)
+    "وجوه من الحارة": "film-set-sound", "تجارب أداء الرياض": "film-festival", "حكايا البلد": "jeddah-al-balad",
+    "موسم البحر": "red-sea-boats", "منصة الرياض": "fashion-week", "خطوة": "runway-summer",
+    "عرض الكورنيش": "corniche-night-lights", "أزياء التخرج": "graduation-show", "رحلة المقتنيات": "museum-vitrine",
+    "فتارين المتحف": "artifact-catalogue", "كنوز البلد": "nasseef-house", "أرشيف الحجر": "alula-sandstone",
+    "أرض الحرف": "saudi-crafts", "ذاكرة الواحة": "al-ahsa-oasis", "صيادو الخليج": "pearling-dhow",
+    "أصوات الشرقية": "folk-festival", "ليلة السدو": "sadu-weaving", "موسم نجد": "runway-najd",
+    "عرض الرواشين": "jeddah-roshan", "صيف البحر الأحمر": "runway-lighting", "جناح الطيب": "saudi-pavilion",
+    "معرض الدروب": "incense-route-exhibit", "بوابة دادان": "dadan", "واحة العلا": "alula-oasis",
 }
 
 
@@ -209,6 +293,18 @@ COMPANIES = {
     "madar": ("استوديو مدار", "+966 12 667 4410", "madar-studio.example"),
     "alwaha": ("مؤسسة الواحة للتجهيزات", "+966 14 884 3020", "alwaha-fitout.example"),
     "irth": ("إرث للاستشارات الثقافية", "+966 11 455 6090", "irth-heritage.example"),
+    "nujoom": ("وكالة نجوم للممثلين", "+966 11 431 7720", "nujoom-casting.example"),
+    "sahil": ("كاستنج الساحل", "+966 12 619 3305", "sahil-casting.example"),
+    "rawaa": ("وكالة رواء للمودلز", "+966 11 476 1180", "rawaa-models.example"),
+    "sharqiya": ("مودلز الشرقية", "+966 13 834 5590", "sharqiya-models.example"),
+    "naqel": ("ناقل لنقل القطع الفنية", "+966 11 418 2260", "naqel-art.example"),
+    "aman": ("أمان للمقتنيات", "+966 12 628 7740", "aman-collections.example"),
+    "ruwat": ("مجموعة الرواة للإنتاج السينمائي", "+966 11 455 9010", "ruwat-films.example"),
+    "ofoqsharqi": ("استوديوهات الأفق الشرقي", "+966 13 857 4420", "eastern-horizon.example"),
+    "harir": ("دار الحرير للإنتاج والعروض", "+966 11 462 3370", "harir-shows.example"),
+    "jeddahfashion": ("منصة جدة للأزياء المتكاملة", "+966 12 664 0915", "jeddah-fashion.example"),
+    "mutoon": ("متون للمعارض والمتاحف", "+966 11 409 6630", "mutoon-exhibits.example"),
+    "wahaheritage": ("واحة التراث للحلول المتحفية", "+966 14 881 2075", "waha-heritage.example"),
 }
 # practitioner id -> (latin handle for email, affiliated company key)
 AFFILIATION = {
@@ -224,6 +320,10 @@ AFFILIATION = {
     "h07": ("yasser.juhani", "alwaha"), "h08": ("nawaf.sahli", "madar"), "h09": ("rahaf.balawi", "alwaha"),
     "h10": ("amal.atawi", "irth"), "x01": ("arwa.shehri", "ofoq"), "x02": ("ibrahim.nuaim", "irth"),
     "x03": ("mazen.halawani", "ofoq"), "x04": ("sara.khathlan", "minassa"),
+    "a01": ("casting", "nujoom"), "a02": ("casting", "sahil"), "a03": ("booking", "rawaa"),
+    "a04": ("booking", "sharqiya"), "a05": ("projects", "naqel"), "a06": ("projects", "aman"),
+    "c01": ("info", "ruwat"), "c02": ("info", "ofoqsharqi"), "c03": ("info", "harir"),
+    "c04": ("info", "jeddahfashion"), "c05": ("info", "mutoon"), "c06": ("info", "wahaheritage"),
 }
 
 
@@ -238,10 +338,11 @@ def contact(pid: str, i: int, ptype: str) -> dict:
 
 def build() -> list[Practitioner]:
     out = []
-    for i, r in enumerate(RAW):
-        d = dict(zip(KEYS, r))
+    for i, r in enumerate(RAW + ENTITIES):
+        d = dict(zip(KEYS + ["entity_type", "services"], r))
         d["availability"] = BUSY_AFTER.get(r[0], d["availability"])
         d["past_works"] = [{**w, "image_url": image_url(w["title"])} for w in d["past_works"]]
+        d.setdefault("entity_type", "individual" if r[2] == "individual" else None)
         out.append(Practitioner(**d, **contact(r[0], i, r[2]), gender=gender(r[0], r[2])))
     return out
 
@@ -271,6 +372,7 @@ def main():
           f"remote_ok: {sum(p.remote_ok for p in items)/n:.0%}")
     print("  sectors:", dict(Counter(s for p in items for s in p.sectors)))
     print("  cities:", dict(Counter(p.city for p in items)))
+    print("  entities:", dict(Counter(p.entity_kind for p in items)))
     print("  gender:", dict(Counter(p.gender or "company" for p in items)),
           f" full-season availability: {sum(p.availability == ALL for p in items)}/{n}")
     if "--no-embed" not in sys.argv:

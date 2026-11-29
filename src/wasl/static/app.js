@@ -40,7 +40,9 @@ const I18N = {
     health: { ok: "النظام جاهز", cold: "النماذج غير محمّلة", nollm: " · بدون LLM", down: "الخادم غير متصل", checking: "… جارِ الفحص",
       oldApi: "الخادم قديم: بدون وضع الإنجليزي", oldApiTip: "نسخة الخادم المنشورة أقدم من وضع اللغة الإنجليزية، فالبيانات تظهر بالعربي. أعد نشر الخادم." },
     FIELDS: { sector: "المجال", fund_fit: "الملاءمة للصندوق", stage: "المرحلة", budget: "الميزانية", funding: "التمويل", city: "المدينة", start_date: "تاريخ البدء", deadline: "التسليم",
-              show_date: "تاريخ يوم العرض الرسمي", style: "طابع العمل" },
+              show_date: "تاريخ يوم العرض الرسمي", style: "طابع العمل", team_mode: "تكوين الفريق" },
+    TEAM_MODE: { individuals: "أفراد مستقلون", company: "شركة تنفيذ كاملة", hybrid: "مزيج: أفراد + شركة متخصصة" },
+    ENTITY: { specialized_agency: "شركة متخصصة", full_company: "شركة تنفيذ كاملة" },
     dl: { empty: "تظهر هنا تلقائياً المواعيد الحرجة (التصاريح، توفر الفريق، يوم العرض) بمجرد تحديد التواريخ والفريق.", n: "{n} حرجة",
           kind: { availability: "توفر الفريق", permit: "تصريح", show: "يوم العرض" } },
     mx: { budget: "الميزانية", loc: "الموقع", avail: "التوفر", exp: "التخصص والخبرة", ofBudget: "من الميزانية",
@@ -68,7 +70,7 @@ const I18N = {
     FIT: { fit: "مناسب مبدئياً", partial: "مناسب جزئياً", unfit: "غير مناسب" },
     FUNDING: { requested: "طلب تمويل", not_needed: "لا يحتاج تمويل", undecided: "لم يحدد" },
     PHASES: { pre_production: "ما قبل الإنتاج", production: "الإنتاج", post_production: "ما بعد الإنتاج", distribution: "التوزيع",
-      design: "التصميم", show: "العرض", marketing: "التسويق", research: "البحث", build: "التنفيذ", operation: "التشغيل" },
+      design: "التصميم", show: "العرض", marketing: "التسويق", research: "البحث", build: "التنفيذ", operation: "التشغيل", full_project: "كامل المشروع" },
     STATUS: { clarifying: "محادثة", needs_review: "مراجعة الاحتياجات", built: "الفريق جاهز", infeasible: "غير ممكن حالياً" },
     SCORE: { specialty: "التخصص", past_work_similarity: "تشابه الأعمال", location: "الموقع", budget: "الميزانية", availability: "التوفر" },
     PILL: { known: "معروف", assumed: "مفترض", missing: "ناقص" },
@@ -88,14 +90,16 @@ const I18N = {
     card: { fit: "ملاءمة", rising: "موهبة صاعدة", collab: "عمل مشترك", licensed: "مرخص", backup: "البديل:",
             reject: "محاكاة رفض العضو", pinned: "مقترح منك", external: "من خارج القاعدة",
             oos: "خارج نطاقه المعتاد", oosBase: "الأتعاب الأساسية", oosFee: "إضافة",
-            extNote: "عضو اقترحته من خارج قاعدة الممارسين: ثبّتناه في الدور وخصمنا أتعابه من الميزانية، وبنينا بقية الفريق حوله." },
+            extNote: "عضو اقترحته من خارج قاعدة الممارسين: ثبّتناه في الدور وخصمنا أتعابه من الميزانية، وبنينا بقية الفريق حوله.",
+            custom: "دور مخصص", covers: "يغطي طاقمها:", contact: "بيانات تواصل الشركة" },
     sum: { cost: "التكلفة:", budget: "الميزانية:", left: "المتبقي:", ok: "اجتاز الفحص النهائي", warn: "ملاحظات بالفحص" },
     inf: { head: "ما قدرنا نكوّن فريق بالشروط الحالية", conc: "أقل تنازل يحل المشكلة (اختر واحد):", tryWi: "جرّب تعديل الميزانية أو الجدول من شريط «ماذا لو؟»." },
     copy: "نسخ", copied: "تم النسخ", copyFail: "تعذّر النسخ، انسخ النص يدوياً.", micFail: "ما قدرت أسمعك، جرّب مرة ثانية أو اكتب.",
     pin: { title: "اقترح عضواً ونبني الفريق حوله", sub: "اختياري — يُثبَّت العضو في دوره كشرط إلزامي، ويُحسب الباقي حول ميزانيته وتوفره وشبكة تعاوناته.",
            db: "من قاعدة الممارسين", custom: "اسم من خارجها", role: "الدور", search: "ابحث بالاسم أو التخصص أو المدينة…",
            name: "اسم الشخص", cost: "الأتعاب التقديرية (اختياري)", add: "ثبّت", empty: "لا يوجد أعضاء مقترحون بعد.",
-           noRes: "لا نتائج", needSel: "اختر ممارساً من القائمة أولاً.", needName: "اكتب اسم الشخص.", ext: "خارجي" },
+           noRes: "لا نتائج", needSel: "اختر ممارساً من القائمة أولاً.", needName: "اكتب اسم الشخص.", ext: "خارجي",
+           other: "غير ذلك", crole: "اكتب اسم الدور المطلوب...", needRole: "اكتب اسم الدور المطلوب." },
     rp: { service: "خدمة تشكيل الفرق الثقافية — الصندوق الثقافي", kicker: "تقرير تنفيذي", title: "التقرير النهائي للمشروع",
           generated: "تاريخ الإصدار", ref: "المرجع", card: "بطاقة المشروع", budget: "تفصيل الميزانية", total: "الميزانية الكلية",
           teamCost: "تكلفة الفريق", left: "المتبقي", share: "من الميزانية", perRole: "التكلفة حسب الدور", team: "الفريق والبدلاء",
@@ -132,7 +136,9 @@ const I18N = {
     health: { ok: "System ready", cold: "Models not loaded", nollm: " · no LLM", down: "Server offline", checking: "… checking",
       oldApi: "Outdated backend: no English mode", oldApiTip: "The deployed backend predates English mode, so chat, tree and report data stay in Arabic. Redeploy the backend." },
     FIELDS: { sector: "Sector", fund_fit: "Fund fit", stage: "Stage", budget: "Budget", funding: "Funding", city: "City", start_date: "Start date", deadline: "Deadline",
-              show_date: "Official show / launch date", style: "Work style" },
+              show_date: "Official show / launch date", style: "Work style", team_mode: "Team setup" },
+    TEAM_MODE: { individuals: "Independent individuals", company: "Full-service company", hybrid: "Mixed: individuals + specialized agency" },
+    ENTITY: { specialized_agency: "Specialized Agency", full_company: "Full-Service Company" },
     dl: { empty: "Critical deadlines (permits, team availability, show day) appear here automatically once dates and the team are set.", n: "{n} critical",
           kind: { availability: "Team availability", permit: "Permit", show: "Show day" } },
     mx: { budget: "Budget", loc: "Location", avail: "Availability", exp: "Specialty & experience", ofBudget: "of budget",
@@ -160,7 +166,7 @@ const I18N = {
     FIT: { fit: "Likely fit", partial: "Partial fit", unfit: "Not a fit" },
     FUNDING: { requested: "Funding request", not_needed: "No funding needed", undecided: "Undecided" },
     PHASES: { pre_production: "Pre-production", production: "Production", post_production: "Post-production", distribution: "Distribution",
-      design: "Design", show: "Show", marketing: "Marketing", research: "Research", build: "Build", operation: "Operation" },
+      design: "Design", show: "Show", marketing: "Marketing", research: "Research", build: "Build", operation: "Operation", full_project: "Full project" },
     STATUS: { clarifying: "Chat", needs_review: "Needs review", built: "Team ready", infeasible: "Not feasible yet" },
     SCORE: { specialty: "Specialty", past_work_similarity: "Past-work fit", location: "Location", budget: "Budget", availability: "Availability" },
     PILL: { known: "Known", assumed: "Assumed", missing: "Missing" },
@@ -180,14 +186,16 @@ const I18N = {
     card: { fit: "Fit", rising: "Rising talent", collab: "Worked together", licensed: "Licensed", backup: "Backup:",
             reject: "Simulate decline", pinned: "Your pick", external: "External",
             oos: "Outside usual scope", oosBase: "Base fee", oosFee: "Extra",
-            extNote: "A person you suggested from outside the practitioner database: locked into this role, fee deducted from the budget, the rest of the team built around them." },
+            extNote: "A person you suggested from outside the practitioner database: locked into this role, fee deducted from the budget, the rest of the team built around them.",
+            custom: "Custom role", covers: "Its crew covers:", contact: "Company contact details" },
     sum: { cost: "Cost:", budget: "Budget:", left: "Remaining:", ok: "Passed final check", warn: "Check notes" },
     inf: { head: "We couldn't form a team under the current constraints", conc: "Smallest concession that fixes it (pick one):", tryWi: "Try adjusting budget or schedule in the What-If bar." },
     copy: "Copy", copied: "Copied", copyFail: "Couldn't copy — please copy manually.", micFail: "Couldn't hear you — try again or type.",
     pin: { title: "Suggest a member to build the team around", sub: "Optional — the member is locked into their role as a hard constraint; the rest is optimised around their fee, availability and collaborator network.",
            db: "From practitioners", custom: "External name", role: "Role", search: "Search by name, specialty or city…",
            name: "Person's name", cost: "Estimated fee (optional)", add: "Pin", empty: "No suggested members yet.",
-           noRes: "No results", needSel: "Pick a practitioner from the list first.", needName: "Type the person's name.", ext: "external" },
+           noRes: "No results", needSel: "Pick a practitioner from the list first.", needName: "Type the person's name.", ext: "external",
+           other: "Other", crole: "Enter custom role name...", needRole: "Enter the custom role name." },
     rp: { service: "Cultural team-building service — Cultural Development Fund", kicker: "EXECUTIVE REPORT", title: "Final Project Report",
           generated: "Issued", ref: "Reference", card: "Project card", budget: "Budget breakdown", total: "Total budget",
           teamCost: "Team cost", left: "Remaining", share: "of budget", perRole: "Cost by role", team: "Team & backups",
@@ -460,7 +468,7 @@ function renderView(r) {  // pure re-render (also used on language switch)
 const DATE_FIELDS = ["start_date", "deadline", "show_date"];
 function fmtField(k, v) {
   return v == null ? "—" : k === "budget" ? sar(v) : k === "sector" ? tm("SECTORS", v) : k === "stage" ? (T("STAGES")[v] || tm("PHASES", v))
-    : k === "fund_fit" ? (T("FIT")[v] || v) : k === "funding" ? (T("FUNDING")[v] || v)
+    : k === "fund_fit" ? (T("FIT")[v] || v) : k === "funding" ? (T("FUNDING")[v] || v) : k === "team_mode" ? (T("TEAM_MODE")[v] || v)
     : DATE_FIELDS.includes(k) ? fmtDate(v) : v;
 }
 const PILL_CLS = { known: "bg-ok-soft text-ok", assumed: "bg-accent-soft text-accent", missing: "bg-slate-soft text-slate" };
@@ -703,23 +711,26 @@ function renderPinHosts() { $$("[data-pinhost]").forEach(renderPinHost); $("#wiP
 function renderPinHost(host) {
   if (!S || !S.needs) { host.innerHTML = ""; return; }
   const mode = host.dataset.mode || "db";
-  const roleSel = host.querySelector(".pin-role")?.value;
-  const roles = S.needs.map((n) => `<option value="${esc(n.id)}" ${n.id === roleSel ? "selected" : ""}>${esc(n.role)}</option>`).join("");
-  const nameOf = (id) => S.needs.find((n) => n.id === id)?.role || id;
+  const roleSel = host.querySelector(".pin-role")?.value, crole = host.querySelector(".pin-crole")?.value || "";
+  const other = mode === "custom" && roleSel === OTHER_ROLE;
+  const roles = S.needs.filter((n) => !n.custom).map((n) => `<option value="${esc(n.id)}" ${n.id === roleSel ? "selected" : ""}>${esc(n.role)}</option>`).join("")
+    + (mode === "custom" ? `<option value="${OTHER_ROLE}" ${other ? "selected" : ""}>${T("pin.other")}</option>` : "");
+  const nameOf = (p) => S.needs.find((n) => n.id === p.need_id)?.role || p.role || p.need_id;
   host.innerHTML = `
     <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
       <div class="max-w-xl"><div class="font-bold text-sm text-ink">${T("pin.title")}</div><div class="text-xs text-muted leading-5 mt-0.5">${T("pin.sub")}</div></div>
       <div class="seg" role="tablist"><button type="button" data-pinmode="db" class="${mode === "db" ? "on" : ""}">${T("pin.db")}</button><button type="button" data-pinmode="custom" class="${mode === "custom" ? "on" : ""}">${T("pin.custom")}</button></div>
     </div>
-    <div class="grid gap-2 ${mode === "db" ? "md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]" : "md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,.9fr)_auto]"} text-ink">
-      <select class="pin-field pin-role" aria-label="${T("pin.role")}">${roles}</select>
+    <div class="grid gap-2 items-start ${mode === "db" ? "md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]" : "md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,.9fr)_auto]"} text-ink">
+      <div class="space-y-2 min-w-0"><select class="pin-field pin-role" aria-label="${T("pin.role")}">${roles}</select>
+        <input class="pin-field pin-crole" maxlength="60" placeholder="${T("pin.crole")}" aria-label="${T("pin.crole")}" value="${esc(crole)}" ${other ? "" : "hidden"}></div>
       ${mode === "db"
         ? `<div class="relative"><input class="pin-field pin-q" autocomplete="off" placeholder="${T("pin.search")}" value="${esc(host.dataset.sel ? PRS[host.dataset.sel]?.name || "" : "")}"><div class="pin-results" hidden></div></div>`
         : `<input class="pin-field pin-name" placeholder="${T("pin.name")}"><input class="pin-field pin-cost" type="number" min="0" step="500" placeholder="${T("pin.cost")}">`}
       <button type="button" class="btn btn-primary" data-pinadd>${T("pin.add")}</button>
     </div>
     <div class="flex flex-wrap gap-2 mt-3">${PINS.length ? PINS.map((p) => `
-      <span class="pin-chip"><span><b>${esc(pinName(p))}</b>${p.practitioner_id ? "" : ` <span class="text-muted">(${T("pin.ext")})</span>`} ${T("arrow")} ${esc(nameOf(p.need_id))}${p.estimated_cost != null ? ` · ${sar(p.estimated_cost)}` : ""}</span>
+      <span class="pin-chip"><span><b>${esc(pinName(p))}</b>${p.practitioner_id ? "" : ` <span class="text-muted">(${T("pin.ext")})</span>`} ${T("arrow")} ${esc(nameOf(p))}${p.estimated_cost != null ? ` · ${sar(p.estimated_cost)}` : ""}</span>
         <button type="button" data-unpin="${esc(p.need_id)}" aria-label="remove">${IC.close}</button></span>`).join("")
       : `<span class="text-xs text-muted">${T("pin.empty")}</span>`}</div>`;
 }
@@ -738,9 +749,15 @@ function renderPinResults(host) {
     : `<div class="p-3 text-xs text-muted">${T("pin.noRes")}</div>`;
   box.hidden = false;
 }
+const OTHER_ROLE = "__other";
 async function addPin(host) {
-  const need_id = host.querySelector(".pin-role").value;
+  let need_id = host.querySelector(".pin-role").value, role = null;
   let pin;
+  if (need_id === OTHER_ROLE) {  // "غير ذلك" / "Other": a custom role typed by the owner becomes a new need
+    role = host.querySelector(".pin-crole").value.trim();
+    if (!role) return showError(T("pin.needRole"));
+    need_id = "x" + Date.now().toString(36);
+  }
   if ((host.dataset.mode || "db") === "db") {
     const id = host.dataset.sel;
     if (!id) return showError(T("pin.needSel"));
@@ -748,10 +765,11 @@ async function addPin(host) {
   } else {
     const name = host.querySelector(".pin-name").value.trim(), cost = parseInt(host.querySelector(".pin-cost").value, 10);
     if (!name) return showError(T("pin.needName"));
-    pin = { need_id, name, ...(cost >= 0 ? { estimated_cost: cost } : {}) };
+    pin = { need_id, name, ...(cost >= 0 ? { estimated_cost: cost } : {}), ...(role ? { role } : {}) };
   }
   PINS = PINS.filter((p) => p.need_id !== need_id && (!pin.practitioner_id || p.practitioner_id !== pin.practitioner_id));
   PINS.push(pin); delete host.dataset.sel;
+  const ci = host.querySelector(".pin-crole"); if (ci) ci.value = "";
   await pinsChanged();
 }
 async function pinsChanged() {
@@ -762,6 +780,17 @@ async function pinsChanged() {
 // ---------------------------------------------------------------- results
 const nameBtn = (id, name, cls = "") => `<button type="button" class="pname ${cls}" data-contact="${esc(id)}">${esc(name)}</button>`;
 const companyBtn = (id, name) => `<button type="button" class="cname" data-contact="${esc(id)}" data-focus="company">${esc(name)}</button>`;
+const entityPill = (m) => (m.entity_label ? `<span class="pill bg-brand text-white">${esc(T("ENTITY")[m.entity_type] || m.entity_label)}</span>` : "");
+function companyContact(m) {  // agencies / full-service companies: phone, email, website + full contact card
+  const p = m.practitioner, c = p.contact || {}, co = c.company || {};
+  if (!m.entity_label) return "";
+  const tel = co.phone || c.phone, mail = co.email || c.email, web = safeUrl(co.website);
+  return `<div class="co-contact text-xs flex flex-wrap items-center gap-x-3 gap-y-1">
+    <button type="button" class="cname" data-contact="${esc(p.id)}" data-focus="company">${T("card.contact")}</button>
+    ${tel ? `<a href="${esc(telHref(tel))}" dir="ltr">${esc(tel)}</a>` : ""}${mail ? `<a href="mailto:${esc(mail)}" dir="ltr">${esc(mail)}</a>` : ""}
+    ${web ? `<a href="${esc(web)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(web.replace(/^https?:\/\//, ""))}</a>` : ""}</div>
+    ${(p.services || []).length ? `<div class="text-xs text-muted">${T("card.covers")} ${p.services.map(esc).join(LANG === "ar" ? "، " : ", ")}</div>` : ""}`;
+}
 const contactOf = (id) => PRS[id]?.contact || S?.team?.find((m) => m.practitioner.id === id)?.practitioner?.contact || null;
 function collabIds(r) {
   return new Set((r.notes || []).filter((n) => n.startsWith("collaboration bonus")).flatMap((n) => n.replace(/^collaboration bonus: | worked together before$/g, "").split(" & ")));
@@ -829,6 +858,8 @@ function renderResults(r) {
       </div>
       ${m.out_of_scope ? `<div class="oos-note" dir="${LANG === "ar" ? "rtl" : "ltr"}"><b>${T("card.oos")}</b> — ${esc(LANG === "ar" ? m.out_of_scope.note_ar : m.out_of_scope.note_en)}</div>` : ""}
       <div class="flex flex-wrap gap-1">
+        ${entityPill(m)}
+        ${m.custom_role ? `<span class="pill bg-accent-soft text-accent">${T("card.custom")}</span>` : ""}
         ${m.pinned ? `<span class="pill bg-accent text-white">${T("card.pinned")}</span>` : ""}
         ${m.external ? `<span class="pill bg-slate-soft text-slate">${T("card.external")}</span>` : ""}
         ${p.is_rising_talent ? `<span class="pill bg-accent-soft text-accent">${T("card.rising")}</span>` : ""}
@@ -836,6 +867,7 @@ function renderResults(r) {
         ${p.verified_license ? `<span class="pill bg-ok-soft text-ok">${T("card.licensed")}</span>` : ""}
       </div>
       ${m.external ? `<p class="text-xs text-muted leading-5">${T("card.extNote")}</p>` : ""}
+      ${companyContact(m)}
       ${memberMetrics(m, sector)}
       <p class="text-sm leading-7 bg-canvas border-s-2 border-ink p-3" dir="auto">${esc(m.explanation)}</p>
       <div class="flex items-center justify-between gap-2 text-xs">
@@ -927,7 +959,8 @@ function renderReport() {
   const today = new Date().toLocaleDateString(LANG === "ar" ? "ar-SA" : "en-GB", { year: "numeric", month: "long", day: "numeric" });
   const dates = r.timeline.flatMap((t) => [new Date(t.start), new Date(t.end)]);
   const t0 = Math.min(...dates), span = Math.max(1, Math.max(...dates) - t0);
-  const badge = (m) => [m.pinned && `<span class="pill bg-accent text-white">${T("card.pinned")}</span>`,
+  const badge = (m) => [entityPill(m), m.custom_role && `<span class="pill bg-accent-soft text-accent">${T("card.custom")}</span>`,
+    m.pinned && `<span class="pill bg-accent text-white">${T("card.pinned")}</span>`,
     m.external && `<span class="pill bg-slate-soft text-slate">${T("card.external")}</span>`,
     m.practitioner.is_rising_talent && `<span class="pill bg-accent-soft text-accent">${T("card.rising")}</span>`,
     collab.has(m.practitioner.id) && `<span class="pill bg-slate-soft text-ink">${T("card.collab")}</span>`,
@@ -947,6 +980,7 @@ function renderReport() {
       <h1 id="rpTitle" class="display-sm-bold mt-1">${T("rp.title")}</h1>
       <p class="text-md-regular text-sub mt-3 leading-7" dir="auto">${esc(r.idea || "")}</p>
       ${c.style?.value || r.style_notes ? `<p class="text-sm text-muted mt-1">${T("rp.style")}: <b class="text-ink">${esc(c.style?.value || r.style_notes)}</b></p>` : ""}
+      ${c.team_mode?.value ? `<p class="text-sm text-muted mt-1">${T("FIELDS").team_mode}: <b class="text-ink">${esc(T("TEAM_MODE")[c.team_mode.value] || c.team_mode.value)}</b>${r.team_composition ? ` — <span dir="auto">${esc(r.team_composition)}</span>` : ""}</p>` : ""}
     </section>
 
     <section class="rp-sec pb-7">
@@ -976,7 +1010,7 @@ function renderReport() {
         <thead><tr><th>${T("rp.role")}</th><th>${T("rp.member")}</th><th>${T("rp.cost")}</th><th>${T("rp.fit")}</th><th>${T("rp.backup")}</th><th class="min-w-[16rem]">${T("rp.why")}</th></tr></thead>
         <tbody>${r.team.map((m) => `<tr>
           <td><b>${esc(m.role)}</b> <span class="pct-tag">(${share(m.estimated_cost / r.budget)})</span><div class="text-xs text-muted">${esc(tm("PHASES", m.phase))}</div></td>
-          <td><b>${esc(m.practitioner.name)}</b><div class="text-xs text-muted">${esc(m.practitioner.city || "")}${m.practitioner.contact?.company && m.practitioner.type !== "company" ? " · " + esc(m.practitioner.contact.company.name) : ""}</div><div class="flex flex-wrap gap-1 mt-1">${badge(m)}</div></td>
+          <td><b>${esc(m.practitioner.name)}</b><div class="text-xs text-muted">${esc(m.practitioner.city || "")}${m.practitioner.contact?.company && m.practitioner.type !== "company" ? " · " + esc(m.practitioner.contact.company.name) : ""}</div>${m.entity_label ? `<div class="text-xs text-muted" dir="ltr">${esc([m.practitioner.contact?.company?.phone, m.practitioner.contact?.company?.email].filter(Boolean).join(" · "))}</div>` : ""}<div class="flex flex-wrap gap-1 mt-1">${badge(m)}</div></td>
           <td class="whitespace-nowrap font-semibold">${sar(m.estimated_cost)}${m.out_of_scope ? `<div class="text-xs text-warn font-normal">${T("card.oos")} (+${num(m.out_of_scope.surcharge)})</div>` : ""}</td>
           <td>${m.external ? "—" : pct(m.score) + "%"}</td>
           <td>${m.backup ? `${esc(m.backup.name)}<div class="text-xs text-muted whitespace-nowrap">${sar(m.backup.estimated_cost)}</div>` : T("none")}</td>
@@ -1389,11 +1423,13 @@ document.addEventListener("focusin", async (e) => {
 });
 document.addEventListener("change", (e) => {
   if (e.target.matches(".card-date")) editCard(e.target.dataset.card, e.target.value);
+  if (e.target.matches(".pin-role")) { const ci = e.target.closest("[data-pinhost]")?.querySelector(".pin-crole");
+    if (ci) { ci.hidden = e.target.value !== OTHER_ROLE; if (!ci.hidden) ci.focus(); } }
   if (e.target.matches(".pin-role")) { const h = e.target.closest("[data-pinhost]"); if (h?.querySelector(".pin-q") && !h.querySelector(".pin-results").hidden) renderPinResults(h); }
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { const open = $$(".modal").filter((m) => !m.hidden).pop(); if (open) { e.preventDefault(); closeModal(open); } }
-  if (e.key === "Enter" && e.target.matches?.(".pin-q, .pin-name, .pin-cost")) {
+  if (e.key === "Enter" && e.target.matches?.(".pin-q, .pin-name, .pin-cost, .pin-crole")) {
     e.preventDefault(); const h = e.target.closest("[data-pinhost]");
     if (e.target.matches(".pin-q") && !h.dataset.sel) { const first = h.querySelector("[data-pinpick]"); if (first) first.click(); return; }
     addPin(h);

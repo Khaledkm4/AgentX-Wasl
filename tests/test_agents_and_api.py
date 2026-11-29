@@ -164,10 +164,13 @@ def test_requirements_fields_and_window_clamp():
     assert st.pending_field == "funding"  # budget given -> the funding choice comes next
     st = o.message(st, agents.FUNDING_REQ)
     assert st.card.funding.value == "requested" and st.notices
-    assert st.status == "clarifying" and st.pending_field == "style"  # all facts given: only the style step left
+    assert st.status == "clarifying" and st.pending_field == "team_mode"  # all facts given: team setup, then style
+    st = o.message(st, agents.TM_INDIVIDUALS)
+    assert st.pending_field == "style"
     st = o.message(st, "عصري بلمسة تراثية")
     assert st.card.style.value == "عصري بلمسة تراثية" and st.style_notes == "عصري بلمسة تراثية"
-    assert st.status == "needs_review" and len(st.card.needs) == 4
+    assert st.status == "needs_review" and len([n for n in st.card.needs if not n.entity_type]) == 4
+    assert [n.role for n in st.card.needs if n.entity_type] == ["شركة ممثلين"]  # film: casting agency in the team
     for n in st.card.needs:
         assert date(2027, 1, 20) <= n.phase_window[0] <= n.phase_window[1] <= date(2027, 3, 1)
         assert n.reason and (n.mentioned or n.consequence_if_ignored)
@@ -179,6 +182,7 @@ def test_requirements_playbook_fallback_when_llm_down():
     st = o.start("معرض تراثي في العلا بميزانية 100 ألف ريال من 2027-02-15 إلى 2027-04-25")
     st = o.message(st, agents.FUNDING_NO)
     assert st.card.funding.value == "not_needed"
+    st = o.message(st, agents.TM_ANY)
     st = o.message(st, agents.SUGGEST_STYLE)  # LLM down -> grounded per-sector creative direction
     assert st.card.style.status == "assumed" and st.card.style.value and st.card.style.value in st.style_rationale
     assert st.status == "needs_review" and st.card.needs
@@ -230,6 +234,7 @@ def test_whole_flow_runs_with_llm_down():
     o = orch(DownLLM())
     st = o.start("فيلم وثائقي عن الحرف في الأحساء بميزانية 150 ألف ريال من 2027-01-10 إلى 2027-03-25")
     st = o.message(st, agents.FUNDING_NO)
+    st = o.message(st, agents.TM_INDIVIDUALS)
     st = o.message(st, "ما أدري")  # style: unsure -> a suggested style is assumed
     assert st.status == "needs_review" and st.card.style.status == "assumed"
     st = o.build_team(st)
@@ -263,14 +268,17 @@ def test_api_full_flow(client):
     r = client.post(f"/api/sessions/{sid}/message", json={"text": "طلب تمويل"}).json()
     assert r["card"]["funding"] == {"value": "requested", "status": "known"}
     r = client.post(f"/api/sessions/{sid}/message", json={"text": "ما أدري"}).json()
+    assert r["status"] == "clarifying" and r["quick_replies"] == [agents.TM_INDIVIDUALS, agents.TM_COMPANY, agents.TM_ANY]
+    r = client.post(f"/api/sessions/{sid}/message", json={"text": agents.TM_INDIVIDUALS}).json()
     assert r["status"] == "needs_review" and r["card"]["deadline"]["status"] == "assumed"
-    assert len(r["needs"]) == 4 and all("consequence_if_ignored" in n for n in r["needs"])
+    assert r["card"]["team_mode"]["value"] == "individuals"
+    assert len(r["needs"]) == 5 and all("consequence_if_ignored" in n for n in r["needs"])
     assert client.post(f"/api/sessions/{sid}/message", json={"text": "x"}).status_code == 409
 
     # build team
     r = client.post(f"/api/sessions/{sid}/build-team", json={}).json()
     assert r["status"] == "built" and r["check"]["ok"], r.get("check")
-    assert len(r["team"]) == 4 and r["total_cost"] <= r["budget"]
+    assert len(r["team"]) == 5 and r["total_cost"] <= r["budget"]  # 4 individuals + the casting agency
     assert all(m["explanation"] and m["backup"] for m in r["team"])  # every role has a backup (incl. dp/sound)
     assert r["timeline"] and "الفريق:" in r["brief"] and client.counter.n == 1
 

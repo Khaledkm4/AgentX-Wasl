@@ -43,6 +43,15 @@ class Practitioner(BaseModel):
     company_phone: str | None = None
     company_email: str | None = None
     company_website: str | None = None
+    # what kind of entity fills a role: an individual practitioner, a specialized agency that supplies one service
+    # (casting / modeling / art-handling) or a full-service company that delivers the whole project. None = legacy
+    # profile (staffed like an individual role).
+    entity_type: Literal["individual", "specialized_agency", "full_company"] | None = None
+    services: list[str] = []  # full-service companies: the roles their own crew covers
+
+    @property
+    def entity_kind(self) -> str:
+        return self.entity_type or ("individual" if self.type == "individual" else "company")
 
     def contact(self) -> dict:
         return {"phone": self.phone, "email": self.email,
@@ -74,6 +83,9 @@ class Need(BaseModel):
     phase_window: tuple[date, date]
     remote_ok: bool = False
     mentioned: bool = True
+    # the entity this role must be filled by (None = individual practitioner, as before)
+    entity_type: Literal["specialized_agency", "full_company"] | None = None
+    custom: bool = False  # a role the project owner typed themselves ("غير ذلك" / "Other") for an external member
 
 
 class ProjectCard(BaseModel):
@@ -88,6 +100,7 @@ class ProjectCard(BaseModel):
     style: TrackedField[str] = TrackedField()        # desired work style / vibe (طابع العمل)
     fund_fit: TrackedField[str] = TrackedField()     # preliminary fit with the Cultural Development Fund: fit|partial|unfit
     funding: TrackedField[str] = TrackedField()      # requested | not_needed | undecided
+    team_mode: TrackedField[str] = TrackedField()    # individuals | company | hybrid (how the team is composed)
     needs: list[Need] = []
 
 

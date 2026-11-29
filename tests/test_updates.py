@@ -68,6 +68,7 @@ def test_requirements_can_staff_secondary_sector_role():
     o = orch(HybridLLM())
     st = o.message(o.start("عرض أزياء تراثي في الرياض بميزانية 150 ألف ريال من 2027-02-01 إلى 2027-04-20"),
                    agents.FUNDING_NO)
+    st = o.message(st, agents.TM_INDIVIDUALS)
     st = o.message(st, agents.NO_STYLE)
     assert st.status == "needs_review"
     by = {n.role: n for n in st.card.needs}

@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from wasl.agents import LLM
+from wasl.i18n import tr
 from wasl.orchestrator import FlowError, Orchestrator, Pin, SessionState
 from wasl.schemas import Need
 
@@ -150,7 +151,8 @@ def practitioners(lang: Lang = "ar"):
     out = []
     for p in sorted(prs.values(), key=lambda p: p.id):
         v = o.practitioner_view(p, lang)
-        out.append({"id": p.id, "name": v["name"], "type": p.type, "specialty": v["specialty"],
+        out.append({"id": p.id, "name": v["name"], "type": p.type, "entity_type": p.entity_kind,
+                    "services": [tr(x, lang) for x in p.services], "specialty": v["specialty"],
                     "specialties": v["specialties"], "sectors": p.sectors, "city": v["city"], "remote_ok": p.remote_ok,
                     "typical_fee_min": p.price_min, "typical_fee_max": p.price_max,
                     "is_rising_talent": p.is_rising_talent, "verified_license": p.verified_license,

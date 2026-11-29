@@ -46,6 +46,11 @@ def _loc(p: Practitioner, n: Need, city, remote_extra=frozenset()) -> bool:
     return city is None or p.city == city or (p.remote_ok and (n.remote_ok or n.id in remote_extra))
 
 
+def _entity(p: Practitioner, n: Need) -> bool:
+    """A specialized-agency / full-company role is filled only by that entity kind, ordinary roles never by them."""
+    return p.entity_type == n.entity_type if n.entity_type else p.entity_type in (None, "individual")
+
+
 def _overlap(a: Window, b: Window) -> bool:
     return a[0] <= b[1] and b[0] <= a[1]
 
@@ -64,7 +69,8 @@ class _Ctx:
     def valid(self, n: Need, wins=None, remote_extra=frozenset(), check_avail=True, check_loc=True):
         w = (wins or self.windows)[n.id]
         return [c for c in self.cands.get(n.id, [])
-                if (not check_avail or _avail(self.prs[c.practitioner_id], w))
+                if c.practitioner_id in self.prs and _entity(self.prs[c.practitioner_id], n)
+                and (not check_avail or _avail(self.prs[c.practitioner_id], w))
                 and (not check_loc or _loc(self.prs[c.practitioner_id], n, self.p["city"], remote_extra))]
 
     def pinned(self, n: Need) -> list[Candidate]:
@@ -176,6 +182,7 @@ def solve(needs: list[Need], candidates_by_need: dict[str, list[Candidate]], bud
     if any(practitioners[p].is_rising_talent for p in a.values()):
         notes.append("team includes a rising talent")
     notes += [f"collaboration bonus: {p} & {q} worked together before" for p, q in res["pairs"]]
+    notes += [f"{nd[n].entity_type.replace('_', ' ')}: {p} -> {n}" for n, p in a.items() if nd[n].entity_type]
     notes += [f"out of usual scope: {a[n]} -> {n} (+{o.surcharge} SAR surcharge, {o.reason})" for n, o in oos.items()]
     team = Team(assignments=a, backups=_backups(ctx, a, res["cost"], {n: o.surcharge for n, o in oos.items()}),
                 total_cost=res["cost"], notes=notes, out_of_scope=oos)

@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS practitioners (
     company_phone TEXT,
     company_email TEXT,
     company_website TEXT,
-    gender TEXT
+    gender TEXT,
+    entity_type TEXT
 );
 CREATE TABLE IF NOT EXISTS embeddings (
     practitioner_id TEXT NOT NULL,
@@ -31,7 +32,7 @@ CREATE TABLE IF NOT EXISTS embeddings (
 
 
 CONTACT_COLS = ["phone", "email", "company_name", "company_phone", "company_email", "company_website"]
-EXTRA_COLS = ["gender"]  # denormalised profile columns added after the first schema
+EXTRA_COLS = ["gender", "entity_type"]  # denormalised profile columns added after the first schema
 
 
 def connect(path: Path = DB_PATH) -> sqlite3.Connection:

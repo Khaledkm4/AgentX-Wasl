@@ -148,6 +148,13 @@ def location_ok(p: Practitioner, need: Need, city: str | None, allow_remote: boo
     return city is None or p.city == city or (p.remote_ok and (need.remote_ok or allow_remote))
 
 
+def entity_ok(p: Practitioner, need: Need) -> bool:
+    """Agency / full-company roles are filled only by that kind of entity; ordinary roles never by them."""
+    if need.entity_type:
+        return p.entity_type == need.entity_type
+    return p.entity_type in (None, "individual")
+
+
 def est_cost(p: Practitioner) -> int:
     return (p.price_min + p.price_max) // 2
 
@@ -169,19 +176,24 @@ def search_all(needs: list[Need], card: ProjectCard, k: int = 10) -> dict[str, l
     st = _state()
     prs, vs, works = st["prs"], st["vs"], st["works"]
     city = card.city.value
+    out: dict[str, list[Candidate]] = {n.id: [] for n in needs if n.custom}  # typed by the owner: pins only
+    needs = [n for n in needs if not n.custom]
+    if not needs:
+        return out
     queries = [_query(n, card) for n in needs]
     qv = embed(queries, query=True)
 
     pools: list[list[tuple[str, float]]] = []
     pairs: list[tuple[str, str]] = []
     for n, q, v in zip(needs, queries, qv):
-        allowed = {i for i, p in prs.items() if n.sector in p.sectors}  # hard filter: exists + sector only
-        pool = vs.search(v, k=max(3 * k, 30), allowed=allowed)
+        # hard filter: exists + sector + entity kind (agency / full-service company / individual)
+        allowed = {i for i, p in prs.items() if n.sector in p.sectors and entity_ok(p, n)}
+        pool = vs.search(v, k=max(3 * k, 30), allowed=allowed) if allowed else []
         pools.append(pool)
         pairs += [(q, f"{prs[i].name}: {db.specialty_text(prs[i])}. {db.works_text(prs[i])}") for i, _ in pool]
     rr = rerank(pairs)  # single batched pass for every need
 
-    out, off = {}, 0
+    off = 0
     for n, v, pool in zip(needs, qv, pools):
         scores = rr[off: off + len(pool)]
         off += len(pool)

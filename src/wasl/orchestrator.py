@@ -23,11 +23,14 @@ class Overrides(BaseModel):
 
 
 class Pin(BaseModel):
-    """User-suggested member: a DB practitioner (practitioner_id) or an external person (name + optional fee)."""
+    """User-suggested member: a DB practitioner (practitioner_id) or an external person (name + optional fee).
+    `role` set: the owner picked "غير ذلك" / "Other" and typed a custom role; a new need with id `need_id` is
+    created for it (and removed again when the pin is removed)."""
     need_id: str
     practitioner_id: str | None = None
     name: str | None = None
     estimated_cost: int | None = None
+    role: str | None = None
 
     @property
     def pid(self) -> str:
@@ -176,6 +179,8 @@ class Orchestrator:
                                                for x in pb.get("commonly_forgotten_needs", [])]}
         ctx = {"lang": lang, "idea": st.idea, "style_notes": L(st.style_notes), "status": st.status,
                "card": self._card_view(st),
+               "team_mode": c.team_mode.value, "team_mode_label": agents.mode_label(c.team_mode.value, lang),
+               "team_composition": agents.team_composition(st.card.needs, c.team_mode.value, lang),
                "needs": [{"role": agents.need_text(n, lang)["role"], "phase": n.phase,
                           "reason": agents.need_text(n, lang)["reason"], "remote_ok": n.remote_ok,
                           "window": [str(n.phase_window[0]), str(n.phase_window[1])]} for n in self.needs(st)],
@@ -193,6 +198,9 @@ class Orchestrator:
                              "city": L(prs[pid].city), "cost": t.cost_of(n.id, cost[n.id, pid]),
                              "out_of_scope": (o.note_en if lang == "en" else o.note_ar) if o else None,
                              "pinned_by_user": n.id in self._pin_map(st),
+                             "entity": agents.entity_label(prs[pid].entity_type, lang) or None,
+                             "custom_role": n.custom,
+                             "contact": prs[pid].contact() if prs[pid].entity_type in agents.ENTITY_AR else None,
                              "why": st.explanations.get(n.id, ""),
                              "backup": L(prs[bk].name) if bk else None})
             ctx.update(team=team, timeline=[self._timeline_view(x, lang, st.card.needs) for x in st.timeline],
@@ -229,7 +237,7 @@ class Orchestrator:
             raise FlowError("no needs to staff")
         st.overrides, st.rejected, st.explain_cache = Overrides(), [], {}
         st.retries = {"coordinator": 0, "final": 0}
-        st.candidates_pool = self.search(st.card.needs, st.card)
+        st.candidates_pool = self.search([n for n in st.card.needs if not n.custom], st.card)
         st.injected = []
         self.set_pins(st, st.pins if pins is None else pins)
         self._solve_and_explain(st)
@@ -429,6 +437,7 @@ class Orchestrator:
     def set_pins(self, st: SessionState, pins: list[Pin]):
         """Validate pins; make sure each pinned person is a candidate for their role (synthesised if needed).
         The solver then treats them as hard constraints and optimises the rest of the team around them."""
+        self._sync_custom_needs(st, pins)
         nids = {n.id for n in st.card.needs}
         clean, roles, people = [], set(), set()
         for p in pins:
@@ -445,8 +454,9 @@ class Orchestrator:
             roles.add(p.need_id)
             people.add(p.practitioner_id)
             clean.append(p)
-        for nid, pid in st.injected:  # drop candidates synthesised for previous pins
-            st.candidates_pool[nid] = [c for c in st.candidates_pool.get(nid, []) if c.practitioner_id != pid]
+        for nid, pid in st.injected:  # drop candidates synthesised for previous pins (custom roles may be gone)
+            if nid in st.candidates_pool:
+                st.candidates_pool[nid] = [c for c in st.candidates_pool[nid] if c.practitioner_id != pid]
         st.injected, st.custom_prs, st.pins = [], {}, clean
         st.rejected = [r for r in st.rejected if r not in {p.pid for p in clean}]
         needs = {n.id: n for n in self.needs(st)}
@@ -476,6 +486,45 @@ class Orchestrator:
         if clean:
             prs = self._p(st)
             st.events.append("pinned: " + ", ".join(f"{prs[p.pid].name} -> {needs[p.need_id].role}" for p in clean))
+
+    CUSTOM_ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+    def _sync_custom_needs(self, st: SessionState, pins: list[Pin]):
+        """Custom roles ("غير ذلك" / "Other"): one need per pin that carries a typed role; custom needs whose pin is
+        gone are dropped (with their candidate pool)."""
+        want = {}
+        for p in pins:
+            if p.role is None:
+                continue
+            role = p.role.strip()
+            if not role:
+                raise FlowError("type the custom role name" if st.lang == "en" else "اكتب اسم الدور المطلوب")
+            if not self.CUSTOM_ID.match(p.need_id):
+                raise FlowError(f"invalid custom role id {p.need_id}")
+            want[p.need_id] = role[:60]
+        regular = {n.id for n in st.card.needs if not n.custom}
+        if regular & set(want):
+            raise FlowError("custom role id clashes with an existing role")
+        c = st.card
+        keep = [n if not n.custom else n.model_copy(update={"role": want[n.id]})
+                for n in c.needs if not n.custom or n.id in want]
+        have = {n.id for n in keep}
+        start, end = c.start_date.value, c.deadline.value
+        if start is None or end is None:
+            span = [n.phase_window for n in c.needs] or [(self._today(), self._today() + timedelta(90))]
+            start, end = start or min(a for a, _ in span), end or max(b for _, b in span)
+        for nid, role in want.items():
+            if nid not in have:
+                keep.append(Need(id=nid, role=role, sector=c.sector.value or "", reason=agents.CUSTOM_REASON,
+                                 reason_en=agents.CUSTOM_REASON_EN, importance=0.5, confidence=1.0,
+                                 phase="full_project", phase_window=(start, max(start, end)), remote_ok=True,
+                                 mentioned=True, custom=True))
+        gone = {n.id for n in c.needs if n.custom} - set(want)
+        for nid in gone:
+            st.candidates_pool.pop(nid, None)
+        c.needs = keep
+        if gone or set(want) - have:
+            st.events.append("custom roles: " + (", ".join(want.values()) or "none"))
 
     def _pin_candidate(self, pr: Practitioner, n: Need, st, c: Candidate | None):
         from wasl.retrieval import coverage, est_cost
@@ -548,7 +597,9 @@ class Orchestrator:
         st.brief_intro = st.brief_intros.get(lang, "") if (st.brief_intros or lang == "en") else st.brief_intro
         members = self._members(st)
         project = {"idea": st.idea, "style_notes": st.style_notes, "sector": st.card.sector.value,
-                   "city": tr(city, lang), "budget": budget, "lang": lang}
+                   "city": tr(city, lang), "budget": budget, "lang": lang,
+                   "team_mode": agents.mode_label(st.card.team_mode.value, lang),
+                   "team_composition": agents.team_composition(st.card.needs, st.card.team_mode.value, lang)}
         text_issues = []
         for attempt in range(MAX_FINAL_RETRIES + 2):  # LLM, one LLM retry, then grounded templates
             todo = [m for m in members if _ek(t, m["need_id"], lang) not in st.explain_cache]
@@ -608,14 +659,19 @@ class Orchestrator:
                  f"الميزانية: {budget:,} ريال | التكلفة التقديرية للفريق: {t.total_cost:,} ريال"]
         if c.style.value:
             lines.append(f"طابع العمل: {c.style.value}")
-        lines += ["", "الفريق:"]
+        if c.team_mode.value:
+            lines.append(f"تكوين الفريق: {agents.mode_label(c.team_mode.value, 'ar')}")
+        lines += [agents.team_composition(st.card.needs, c.team_mode.value, "ar"), "", "الفريق:"]
         for n in st.card.needs:
             pid = t.assignments[n.id]
             bk = t.backups.get(n.id)
             oos = t.out_of_scope.get(n.id)
             fee = t.cost_of(n.id, cost[n.id, pid])
             share = f" — {fee / budget:.1%} من الميزانية" if budget else ""
+            ent = agents.entity_label(prs[pid].entity_type, "ar")
             lines.append(f"- {n.role}: {prs[pid].name} (~{fee:,} ريال{share})"
+                         + (f" [{ent}]" if ent else "") + (" [دور مخصص]" if n.custom else "")
+                         + self._contact_line(prs[pid], "ar")
                          + (" [مقترح من صاحب المشروع]" if n.id in pins else "")
                          + (f" [تشمل +{oos.surcharge:,} ريال: {agents.OOS_MARK}]" if oos else "")
                          + (f" — البديل: {prs[bk].name}" if bk else ""))
@@ -642,14 +698,19 @@ class Orchestrator:
                  f"Budget: SAR {budget:,} | Estimated team cost: SAR {t.total_cost:,}"]
         if c.style.value:
             lines.append(f"Work style: {L(c.style.value)}")
-        lines += ["", "Team:"]
+        if c.team_mode.value:
+            lines.append(f"Team setup: {agents.mode_label(c.team_mode.value, 'en')}")
+        lines += [agents.team_composition(st.card.needs, c.team_mode.value, "en"), "", "Team:"]
         for n in st.card.needs:
             pid = t.assignments[n.id]
             bk = t.backups.get(n.id)
             oos = t.out_of_scope.get(n.id)
             fee = t.cost_of(n.id, cost[n.id, pid])
             share = f" — {fee / budget:.1%} of budget" if budget else ""
+            ent = agents.entity_label(prs[pid].entity_type, "en")
             lines.append(f"- {agents.need_text(n, 'en')['role']}: {L(prs[pid].name)} (~SAR {fee:,}{share})"
+                         + (f" [{ent}]" if ent else "") + (" [custom role]" if n.custom else "")
+                         + self._contact_line(prs[pid], "en")
                          + (" [suggested by the project owner]" if n.id in pins else "")
                          + (f" [includes +SAR {oos.surcharge:,}: {agents.OOS_MARK_EN}]" if oos else "")
                          + (f" — backup: {L(prs[bk].name)}" if bk else ""))
@@ -664,6 +725,14 @@ class Orchestrator:
             lines += ["", "Critical deadlines & constraints:"] + [f"- {x}" for x in crit]
         return "\n".join(lines)
 
+    @staticmethod
+    def _contact_line(p: Practitioner, lang: str) -> str:
+        """Company contact for agencies / full-service companies in the brief (phone, email, website)."""
+        if p.entity_type not in ("specialized_agency", "full_company"):
+            return ""
+        bits = [x for x in (p.company_phone or p.phone, p.company_email or p.email, p.company_website) if x]
+        return f" — {'تواصل' if lang == 'ar' else 'contact'}: {' | '.join(bits)}" if bits else ""
+
     # ---------- per-language rendering helpers ----------
     @staticmethod
     def _timeline_view(x: "TimelineItem", lang: str, needs: list[Need] = ()) -> dict:
@@ -677,6 +746,7 @@ class Orchestrator:
 
     def _card_view(self, st) -> dict:
         c = st.card.model_dump(mode="json", exclude={"needs"})
+        c["team_mode"]["label"] = agents.mode_label(c["team_mode"]["value"], st.lang) or None
         if st.lang == "en":
             for k in ("city", "style"):
                 if c[k]["value"]:
@@ -761,7 +831,11 @@ class Orchestrator:
                 team.append({"need_id": n.id, "role": agents.need_text(n, lang)["role"], "phase": n.phase,
                              "window": [str(eff[n.id].phase_window[0]), str(eff[n.id].phase_window[1])],
                              "pinned": n.id in pins, "external": pid in st.custom_prs,
+                             "custom_role": n.custom, "entity_type": p.entity_kind,
+                             "entity_label": agents.entity_label(p.entity_type, lang) or None,
                              "practitioner": {"id": p.id, "name": pv["name"], "city": pv["city"], "type": p.type,
+                                              "entity_type": p.entity_kind,
+                                              "services": [L(x) for x in p.services],
                                               "gender": p.gender, "specialties": pv["specialties"],
                                               "sectors": p.sectors, "remote_ok": p.remote_ok,
                                               "works_count": len(p.past_works),
@@ -784,6 +858,7 @@ class Orchestrator:
                              "backup": {"id": bk, "name": L(prs[bk].name),
                                         "estimated_cost": cand[n.id, bk].estimated_cost} if bk else None})
             out.update(team=team, total_cost=t.total_cost, notes=t.notes, idea=st.idea, style_notes=L(st.style_notes),
+                       team_composition=agents.team_composition(st.card.needs, st.card.team_mode.value, lang),
                        project_span={"start": str(ps) if ps else None, "end": str(pe) if pe else None,
                                      "show": str(show) if show else None},
                        permits=[L(x) for x in agents.load_playbook(st.card.sector.value).get("permits", [])],
