@@ -698,6 +698,7 @@ class Orchestrator:
                 fee = t.cost_of(n.id, c.estimated_cost)
                 pv = self.practitioner_view(p, lang)
                 team.append({"need_id": n.id, "role": agents.need_text(n, lang)["role"], "phase": n.phase,
+                             "window": [str(eff[n.id].phase_window[0]), str(eff[n.id].phase_window[1])],
                              "pinned": n.id in pins, "external": pid in st.custom_prs,
                              "practitioner": {"id": p.id, "name": pv["name"], "city": pv["city"], "type": p.type,
                                               "gender": p.gender, "specialties": pv["specialties"],

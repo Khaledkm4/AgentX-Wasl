@@ -75,7 +75,10 @@ const I18N = {
           generated: "تاريخ الإصدار", ref: "المرجع", card: "بطاقة المشروع", budget: "تفصيل الميزانية", total: "الميزانية الكلية",
           teamCost: "تكلفة الفريق", left: "المتبقي", share: "من الميزانية", perRole: "التكلفة حسب الدور", team: "الفريق والبدلاء",
           role: "الدور", member: "العضو", cost: "التكلفة", fit: "الملاءمة", backup: "البديل", why: "مبررات الاختيار",
-          timeline: "الجدول الزمني المرحلي", phase: "المرحلة", period: "الفترة", permits: "التصاريح المطلوبة", brief: "موجز المشروع",
+          timeline: "الجدول الزمني المرحلي", phase: "المرحلة", period: "الفترة",
+          gt: { days: "{n} يوم", today: "اليوم", ms: "مواعيد مهمة", show: "يوم العرض الرسمي", delivery: "تسليم المشروع", before: "قبل", permit: "تصريح مطلوب", event: "حدث رئيسي", urgent: "عاجل",
+                due: "آخر موعد", date: "التاريخ", showTip: "اليوم اللي يطلع فيه مشروعك للناس.", deliveryTip: "آخر يوم لتسليم كل أعمال المشروع.",
+                hint: "كل شريط مرحلة من مشروعك: من متى تبدأ لين متى تنتهي، وتحته الفريق اللي يشتغل فيها. واضغط على أي رقم تحت عشان تعرف وش الموعد." }, permits: "التصاريح المطلوبة", brief: "موجز المشروع",
           noPermits: "لا توجد تصاريح مسجلة لهذا القطاع.", checkOk: "اجتاز الفريق الفحص النهائي الآلي (الميزانية، التوفر، الموقع، صحة البيانات).",
           checkWarn: "ملاحظات الفحص النهائي:", foot: "أُعدّ هذا التقرير آلياً بواسطة وصل من بيانات تجريبية؛ التكاليف تقديرية وتخضع للتفاوض.",
           style: "طابع العمل", idea: "الفكرة", deadlines: "المواعيد الحرجة والالتزامات", noDeadlines: "لا توجد مواعيد حرجة حالياً." },
@@ -150,7 +153,10 @@ const I18N = {
           generated: "Issued", ref: "Reference", card: "Project card", budget: "Budget breakdown", total: "Total budget",
           teamCost: "Team cost", left: "Remaining", share: "of budget", perRole: "Cost by role", team: "Team & backups",
           role: "Role", member: "Member", cost: "Cost", fit: "Fit", backup: "Backup", why: "Justification",
-          timeline: "Phased timeline", phase: "Phase", period: "Period", permits: "Required permits", brief: "Project brief",
+          timeline: "Phased timeline", phase: "Phase", period: "Period",
+          gt: { days: "{n} days", today: "Today", ms: "Key dates", show: "Official show day", delivery: "Project delivery", before: "by", permit: "Required permit", event: "Key event", urgent: "urgent",
+                due: "Deadline", date: "Date", showTip: "The day your project goes public.", deliveryTip: "The last day to hand over all project work.",
+                hint: "Each bar is a phase of your project, from when it starts to when it ends, with the team working on it underneath. Click any number to see what that date is." }, permits: "Required permits", brief: "Project brief",
           noPermits: "No permits recorded for this sector.", checkOk: "The team passed the automated final check (budget, availability, location, data integrity).",
           checkWarn: "Final-check notes:", foot: "Generated automatically by Wasl from demo data; costs are estimates and subject to negotiation.",
           style: "Work style", idea: "Idea", deadlines: "Critical deadlines & constraints", noDeadlines: "No critical deadlines right now." },
@@ -801,6 +807,73 @@ function renderResults(r) {
   $("#brief").textContent = r.brief || ""; $("#brief").dir = LANG === "ar" ? "rtl" : "ltr";
 }
 
+// ================================================================ report Gantt chart
+// Phases as summary bars, each role as a sub-row with its own window, permits / show day / delivery as milestones,
+// month + week scale and a "today" line. Positions use inset-inline-start, so time runs right-to-left in Arabic.
+function ganttHTML(r) {
+  const DAY = 864e5, d = (x) => Date.parse(String(x).slice(0, 10) + "T00:00:00Z");
+  const c = r.card || {}, gt = T("rp.gt");
+  const fmt = (x, o) => new Intl.DateTimeFormat(LANG === "ar" ? "ar-SA-u-ca-gregory-nu-latn" : "en-GB", { timeZone: "UTC", ...o }).format(x);
+  const day = (x) => fmt(x, { day: "numeric", month: "long" });
+  const phaseName = (t) => tm("PHASES", t.phase) || (LANG === "ar" ? t.phase_ar : t.phase_en) || t.phase;
+  // milestones: permits (with their deadline), official show day, delivery
+  const ms = [];
+  (r.deadlines || []).filter((a) => a.kind === "permit" && a.date).forEach((a) => ms.push({ at: d(a.date), sev: a.severity, pre: gt.before,
+    kind: gt.permit, tip: LANG === "ar" ? a.ar : a.en,
+    label: (LANG === "ar" ? a.permit : (String(a.en || "").match(/[“"]([^”"]+)[”"]/) || [])[1]) || T("dl.kind")[a.kind] || a.kind }));
+  if (c.show_date?.value) ms.push({ at: d(c.show_date.value), label: gt.show, sev: "info", kind: gt.event, tip: gt.showTip });
+  if (c.deadline?.value && c.deadline.value !== c.show_date?.value) ms.push({ at: d(c.deadline.value), label: gt.delivery, sev: "info", kind: gt.event, tip: gt.deliveryTip });
+  ms.sort((a, b) => a.at - b.at);
+  const pts = [...r.timeline.flatMap((t) => [d(t.start), d(t.end)]), ...ms.map((x) => x.at)];
+  const t0 = Math.min(...pts) - 2 * DAY, t1 = Math.max(...pts) + 4 * DAY, span = t1 - t0;
+  const pos = (x) => ((x - t0) / span) * 100;
+  // months only on the scale, light week lines in the background
+  let months = "", lines = "";
+  for (let m = new Date(t0); m < t1; m = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1))) {
+    const a = Math.max(t0, Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), 1)), b = Math.min(t1, Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1));
+    months += `<div class="gs-mon" style="inset-inline-start:${pos(a)}%;width:${pos(b) - pos(a)}%">${esc(fmt(a, { month: "long" }))}</div>`;
+    if (a > t0) lines += `<i class="m" style="inset-inline-start:${pos(a)}%"></i>`;
+  }
+  for (let w = t0 + 7 * DAY; w < t1; w += 7 * DAY) lines += `<i style="inset-inline-start:${pos(w)}%"></i>`;
+  const now = Date.now(), showNow = now >= t0 && now <= t1;
+  if (showNow) lines += `<i class="now" style="inset-inline-start:${pos(now)}%"><span>${gt.today}</span></i>`;
+  const rows = r.timeline.map((t, i) => {
+    const s = d(t.start), e = d(t.end), n = Math.round((e - s) / DAY) + 1;
+    const team = r.team.filter((m) => m.phase === t.phase).map((m) => `${esc(m.role)}: <b>${esc(m.practitioner.name)}</b>`).join(" · ");
+    const left = pos(s), w = Math.max(3, pos(e + DAY) - left);
+    return `<div class="gs-row">
+      <div class="gs-lab"><span class="gs-n">${num(i + 1)}</span><div><b>${esc(phaseName(t))}</b><small>${gt.days.replace("{n}", num(n))}</small></div></div>
+      <div class="gs-tr"><div class="gs-bar c${i % 4}" style="inset-inline-start:${left}%;width:${w}%">${esc(day(s))} ${T("arrow")} ${esc(day(e))}</div>
+        ${team ? `<div class="gs-team" style="${left + w / 2 > 55 ? `padding-inline-end:${Math.max(0, 100 - left - w)}%;text-align:end` : `padding-inline-start:${left}%`}">${team}</div>` : ""}</div></div>`;
+  }).join("");
+  const msRow = ms.length ? `<div class="gs-row gs-msrow"><div class="gs-lab"><span class="gs-n gs-flag">⚑</span><div><b>${gt.ms}</b></div></div>
+      <div class="gs-tr">${ms.map((x, i) => { const p = pos(x.at + DAY / 2), side = p < 22 ? "s" : p > 78 ? "e" : "c";
+        return `<span class="gs-ms" style="inset-inline-start:${p}%">
+          <button type="button" class="gs-pin ${x.sev}" aria-expanded="false" aria-label="${esc(x.label)}">${num(i + 1)}</button>
+          <span class="gs-pop ${side}" role="dialog"><span class="gs-pop-k">${esc(x.kind || "")}${x.sev === "high" ? ` · <em>${gt.urgent}</em>` : ""}</span>
+            <b>${esc(x.label)}</b><span class="gs-pop-d">${x.pre ? gt.due : gt.date}: <b>${esc(day(x.at))}</b></span>
+            ${x.tip ? `<span class="gs-pop-t" dir="auto">${esc(x.tip)}</span>` : ""}</span></span>`; }).join("")}</div></div>` : "";
+  const msList = ms.length ? `<ol class="gs-mslist print-only">${ms.map((x, i) => `<li><span class="gs-pin ${x.sev}">${num(i + 1)}</span><span>${esc(x.label)}</span><b>${x.pre ? x.pre + " " : ""}${esc(day(x.at))}</b></li>`).join("")}</ol>` : "";
+  return `<p class="gs-hint">${gt.hint}</p>
+    <div class="gs">
+      <div class="gs-row gs-head"><div class="gs-lab"></div><div class="gs-tr gs-scale">${months}</div></div>
+      <div class="gs-body"><div class="gs-grid">${lines}</div>${rows}${msRow}</div>
+    </div>${msList}`;
+}
+
+function closeGsPins(except) {
+  $$(".gs-ms.open").forEach((m) => { if (m !== except) { m.classList.remove("open"); m.querySelector(".gs-pin").setAttribute("aria-expanded", "false"); } });
+}
+document.addEventListener("click", (e) => {
+  const pin = e.target.closest(".gs-pin");
+  if (!pin || !pin.closest(".gs-ms")) { if (!e.target.closest(".gs-pop")) closeGsPins(); return; }
+  const m = pin.closest(".gs-ms"), open = !m.classList.contains("open");
+  closeGsPins(m);
+  m.classList.toggle("open", open);
+  pin.setAttribute("aria-expanded", String(open));
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeGsPins(); });
+
 // ================================================================ 4) executive report
 function renderReport() {
   const r = S; if (!r || r.status !== "built") return;
@@ -866,13 +939,9 @@ function renderReport() {
       </table></div>
     </section>
 
-    <section class="rp-sec pb-7">
+    <section class="pb-7">
       <h3>${T("rp.timeline")}</h3>
-      <div class="space-y-3">${r.timeline.map((t) => { const a = (new Date(t.start) - t0) / span * 100, w = Math.max(2, (new Date(t.end) - new Date(t.start)) / span * 100);
-        return `<div class="grid md:grid-cols-[12rem_1fr] gap-x-4 gap-y-1 items-center">
-          <div><b class="text-sm">${esc(tm("PHASES", t.phase) || (LANG === "ar" ? t.phase_ar : t.phase_en))}</b><div class="text-xs text-muted" dir="ltr">${esc(t.start)} ${ar} ${esc(t.end)}</div></div>
-          <div><div class="gantt"><i style="inset-inline-start:${a}%;width:${w}%"></i></div>
-            <div class="text-xs text-muted mt-1">${t.roles.map((x, i) => `${esc(x)}: <b class="text-ink">${esc(t.members[i])}</b>`).join(" · ")}</div></div></div>`; }).join("")}</div>
+      ${ganttHTML(r)}
     </section>
 
     <section class="rp-sec pb-7">

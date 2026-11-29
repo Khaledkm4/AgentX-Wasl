@@ -236,6 +236,61 @@
   .gantt { position:relative; height:26px; background:repeating-linear-gradient(90deg,#F3F4F6 0 1px,transparent 1px 10%) }
   [dir=rtl] .gantt { background:repeating-linear-gradient(-90deg,#F3F4F6 0 1px,transparent 1px 10%) }
   .gantt i { position:absolute; top:4px; bottom:4px; background:#0D121C }
+  /* Report Gantt chart (simple: one row per phase, team under the bar, numbered key dates) */
+  .gs-hint { font-size:12.5px; color:#4D5761; margin:-4px 0 12px; line-height:20px }
+  .gs { border:1px solid #E5E7EB; font-size:12.5px }
+  .gs-row { display:grid; grid-template-columns:10.5rem minmax(0,1fr); border-bottom:1px solid #EEF0F3 }
+  .gs-row:last-child { border-bottom:0 }
+  .gs-head { background:#F3F4F6; border-bottom:2px solid #0D121C }
+  .gs-lab { display:flex; align-items:center; gap:10px; padding:10px 12px; border-inline-end:1px solid #EEF0F3; min-width:0 }
+  .gs-lab b { display:block; font-size:13.5px; color:#0D121C; line-height:19px }
+  .gs-lab small { color:#6C737F; font-size:11.5px }
+  .gs-n { flex:none; width:22px; height:22px; border-radius:50%; background:#0D121C; color:#fff; font-size:11px; font-weight:700; display:grid; place-items:center }
+  .gs-flag { background:#F3F4F6; color:#0D121C; border:1px solid #D2D6DB }
+  .gs-tr { position:relative; padding:10px 0; min-width:0 }
+  .gs-scale { height:34px; padding:0 }
+  .gs-mon { position:absolute; top:0; bottom:0; line-height:34px; font-weight:700; color:#0D121C; text-align:center; border-inline-start:1px solid #D2D6DB; white-space:nowrap; overflow:hidden }
+  .gs-body { position:relative }
+  .gs-grid { position:absolute; top:0; bottom:0; inset-inline-start:10.5rem; inset-inline-end:0; pointer-events:none }
+  .gs-grid i { position:absolute; top:0; bottom:0; width:1px; background:#F3F4F6 }
+  .gs-grid i.m { background:#D2D6DB }
+  .gs-grid .now { width:0; border-inline-start:2px dashed #B42318; background:none; z-index:3 }
+  .gs-grid .now span { position:absolute; top:2px; inset-inline-start:4px; font-size:10.5px; color:#B42318; font-weight:700; white-space:nowrap; background:#fff; padding:0 3px }
+  .gs-bar { position:relative; z-index:2; height:28px; line-height:28px; padding:0 10px; color:#fff; font-size:11.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-sizing:border-box; border-radius:4px }
+  .gs-bar.c0 { background:#0D121C } .gs-bar.c1 { background:#384250 } .gs-bar.c2 { background:#6C737F } .gs-bar.c3 { background:#8C6A3F }
+  .gs-team { position:relative; z-index:2; margin-top:5px; font-size:11.5px; color:#4D5761; line-height:17px; box-sizing:border-box }
+  .gs-team b { color:#0D121C; font-weight:600 }
+  .gs-msrow .gs-tr { min-height:44px; background:#FAFAFB }
+  .gs-pin { position:absolute; top:50%; z-index:2; width:22px; height:22px; margin-top:-11px; transform:translateX(50%); border-radius:50% 50% 50% 0; background:#0D121C; color:#fff; font-size:11px; font-weight:700; display:grid; place-items:center; box-shadow:0 0 0 2px #fff }
+  [dir=ltr] .gs-pin { transform:translateX(-50%) }
+  .gs-pin.high { background:#B42318 } .gs-pin.medium { background:#B54708 }
+  .gs-ms { position:absolute; top:50%; width:0; height:0; z-index:4 }
+  .gs-ms .gs-pin { position:absolute; top:0; inset-inline-start:0; border:0; cursor:pointer; transition:transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s }
+  .gs-ms .gs-pin:hover { transform:translateX(50%) scale(1.15) }
+  [dir=ltr] .gs-ms .gs-pin:hover { transform:translateX(-50%) scale(1.15) }
+  .gs-ms.open .gs-pin { transform:translateX(50%) scale(1.45); box-shadow:0 0 0 3px #fff, 0 0 0 5px #0D121C }
+  [dir=ltr] .gs-ms.open .gs-pin { transform:translateX(-50%) scale(1.45) }
+  .gs-ms.open .gs-pin.high { box-shadow:0 0 0 3px #fff, 0 0 0 5px #B42318 } .gs-ms.open .gs-pin.medium { box-shadow:0 0 0 3px #fff, 0 0 0 5px #B54708 }
+  .gs-ms .gs-pin:focus-visible { outline:2px solid #0D121C; outline-offset:3px }
+  .gs-pop { position:absolute; bottom:22px; width:250px; background:#fff; border:1px solid #D2D6DB; border-top:3px solid #0D121C; padding:10px 12px;
+            box-shadow:0 16px 32px -8px #0d121c40; display:flex; flex-direction:column; gap:4px; font-size:12px; line-height:18px; color:#384250;
+            opacity:0; visibility:hidden; pointer-events:none; transition:opacity .2s, transform .25s cubic-bezier(.2,.8,.2,1), visibility .2s; z-index:5 }
+  .gs-pop.c { inset-inline-start:0; transform:translateX(50%) translateY(8px) scale(.9) } [dir=ltr] .gs-pop.c { transform:translateX(-50%) translateY(8px) scale(.9) }
+  .gs-pop.s { inset-inline-start:-14px; transform:translateY(8px) scale(.9) } .gs-pop.e { inset-inline-end:-14px; transform:translateY(8px) scale(.9) }
+  .gs-ms.open .gs-pop { opacity:1; visibility:visible; pointer-events:auto }
+  .gs-ms.open .gs-pop.c { transform:translateX(50%) } [dir=ltr] .gs-ms.open .gs-pop.c { transform:translateX(-50%) }
+  .gs-ms.open .gs-pop.s, .gs-ms.open .gs-pop.e { transform:none }
+  .gs-pop > b { font-size:14px; color:#0D121C; line-height:20px }
+  .gs-pop-k { font-size:11px; color:#6C737F } .gs-pop-k em { font-style:normal; color:#B42318; font-weight:700 }
+  .gs-pop-d b { color:#0D121C } .gs-pop-t { color:#4D5761; border-top:1px solid #EEF0F3; padding-top:6px; margin-top:2px }
+  .print-only { display:none }
+
+  .gs-mslist { list-style:none; padding:0; margin:12px 0 0; display:grid; gap:6px; font-size:12.5px }
+  .gs-mslist li { display:flex; align-items:center; gap:10px }
+  .gs-mslist .gs-pin { position:static; margin:0; transform:none; flex:none; border-radius:50% }
+  .gs-mslist b { margin-inline-start:auto; color:#0D121C; white-space:nowrap }
+  .gs-mslist.print-only { display:none }
+  @media print { .gs { font-size:11px } .gs-bar { height:22px; line-height:22px } .gs-mslist.print-only { display:grid } .gs-pop { display:none } }
 
   /* Hero (hero-section: dark image overlay + square dots) */
   .hero { position:relative; background:
