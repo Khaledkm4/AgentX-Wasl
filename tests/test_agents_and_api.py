@@ -1,6 +1,7 @@
 """Agents + orchestrator + API with a mocked LLM (zero API cost). Retrieval/solver/DB are real."""
 import json
 from datetime import date
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -415,3 +416,29 @@ def test_funding_application_draft_checklist_and_submit():
     de = o.funding_draft(st)
     assert all(not agents.has_ar(c["text"]) for c in de["requirements"]) and not any(agents.has_ar(t) for t in de["terms"])
     assert not agents.has_ar(de["summary"])
+
+
+def test_no_emojis_in_prompts_or_llm_replies():
+    class Stub(LLM):
+        def __init__(self):
+            super().__init__(api_key="x")
+            self.system = ""
+
+        def _call(self, msgs, model):
+            self.system = msgs[0]["content"]
+            pin, warn, party = chr(0x1F4CC), chr(0x26A0) + chr(0xFE0F), chr(0x1F389)
+            return json.dumps({"answer": f"{pin} Team ready {party}. Check {warn} permits",
+                               "quick_replies": [f"{pin} Budget", "Timeline"]})
+
+    llm = Stub()
+    out = llm.structured(agents.ADVISOR_SYS, "{}", agents.AdvisorOut)
+    assert out.answer == "Team ready. Check permits" and out.quick_replies == ["Budget", "Timeline"]
+    assert agents.NO_EMOJI in llm.system
+    prompts = {n: v for n, v in vars(agents).items() if n.endswith(("_SYS", "_SYS_EN"))}
+    assert len(prompts) >= 8 and all(v.endswith(agents.NO_EMOJI) for v in prompts.values())
+    # no hardcoded emoji is left in any string the app ships (arrows and the minus sign are plain typography)
+    root = Path(agents.__file__).parent
+    for f in [*root.glob("*.py"), *root.glob("static/*.html"), *root.glob("static/*.js"),
+              *root.parents[1].glob("data/playbooks/*.yaml")]:
+        found = agents._EMOJI.findall(f.read_text(encoding="utf-8"))
+        assert not found, f"{f.name}: {[hex(ord(x[0])) for x in found]}"

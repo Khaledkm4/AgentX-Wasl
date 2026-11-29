@@ -76,7 +76,11 @@
   /* Clickable practitioner names (portfolio) */
   .pname { font:inherit; color:inherit; text-align:start; border-bottom:1px dashed #9DA4AE; padding:0; background:none; cursor:pointer; transition:border-color .2s,color .2s }
   .pname:hover:not(:disabled) { border-bottom:1px solid #0D121C; color:#0D121C }
-  .pname::after { content:"↗"; font-size:.7em; margin-inline-start:4px; color:#8C6239; vertical-align:super }
+  .pname::after { content:""; display:inline-block; width:.6em; height:.6em; margin-inline-start:4px; background:#8C6239; vertical-align:super;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3'%3E%3Cpath d='M7 17L17 7M9 7h8v8'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3'%3E%3Cpath d='M7 17L17 7M9 7h8v8'/%3E%3C/svg%3E") center/contain no-repeat }
+  .ic { display:inline-block; width:1em; height:1em; vertical-align:-.125em; flex:none }
+  .nt-toggle, .gs-flag { display:grid; place-items:center } .fd .fd-note .ic { margin-top:3px; width:15px; height:15px }
+  #health::before { content:""; display:inline-block; width:6px; height:6px; border-radius:50%; background:currentColor; margin-inline-end:6px }
 
   /* Needs tree — flat 2D on a transparent stage (blends with the page background). Click a phase / role to zoom
      onto it, "Full tree" (or Escape) zooms back out; drag pans, Ctrl+wheel zooms. */
@@ -443,7 +447,7 @@
   </div>
 </section>
 
-<div id="error" class="hidden max-w-[1440px] w-full mx-auto px-8 mt-4"><div class="border border-danger bg-danger-soft text-danger px-4 py-2.5 text-sm-medium flex justify-between"><span id="errorText"></span><button onclick="this.closest('#error').classList.add('hidden')">✕</button></div></div>
+<div id="error" class="hidden max-w-[1440px] w-full mx-auto px-8 mt-4"><div class="border border-danger bg-danger-soft text-danger px-4 py-2.5 text-sm-medium flex justify-between"><span id="errorText"></span><button onclick="this.closest('#error').classList.add('hidden')"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
 
 <!-- Workspace -->
 <main class="max-w-[1440px] w-full mx-auto px-4 md:px-8 py-8 grid lg:grid-cols-[minmax(0,68fr)_minmax(0,32fr)] gap-6 flex-1">
@@ -460,7 +464,7 @@
           <textarea id="input" rows="2" class="flex-1 border border-line2 bg-white p-3 text-md-regular focus:outline-none focus:border-ink resize-none" data-i18n-ph="ph.input" placeholder="اكتب فكرتك أو جوابك هنا…"></textarea>
           <div class="flex flex-col gap-2">
             <button id="send" class="btn btn-primary" data-i18n="btn.send">إرسال</button>
-            <button type="button" id="mic" class="btn btn-ghost hidden" title="إدخال صوتي">🎙️</button>
+            <button type="button" id="mic" class="btn btn-ghost hidden" title="إدخال صوتي"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
           </div>
         </div>
       </form>
@@ -491,7 +495,7 @@
             <input id="wiShift" type="number" step="1" value="0" class="w-16 bg-white text-ink px-2 h-8"> <span data-i18n="wi.days">يوم</span></label>
           <label class="flex items-center gap-2 text-white/80"><input id="wiRemote" type="checkbox" style="accent-color:#fff"> <span data-i18n="wi.remote">العمل عن بُعد</span></label>
           <button id="wiApply" class="btn !min-h-[32px] bg-white text-ink hover:bg-canvas" data-i18n="wi.apply">طبّق</button>
-          <button id="wiPinToggle" class="btn !min-h-[32px] border border-white/50 text-white hover:bg-white hover:text-ink" aria-expanded="false" aria-controls="pinBoxWIWrap"><span data-i18n="wi.pin">📌 اقترح عضواً</span><span id="wiPinCount" class="text-xs empty:hidden"></span></button>
+          <button id="wiPinToggle" class="btn !min-h-[32px] border border-white/50 text-white hover:bg-white hover:text-ink" aria-expanded="false" aria-controls="pinBoxWIWrap"><span data-i18n="wi.pin">اقترح عضواً</span><span id="wiPinCount" class="text-xs empty:hidden"></span></button>
           <span id="latency" class="text-xs font-mono border border-white/40 px-1.5 empty:hidden"></span>
         </div>
       </div>
@@ -500,7 +504,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div id="summary" class="flex flex-wrap gap-3 text-sm-regular"></div>
         <button id="openReport" class="btn btn-primary hidden"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8M9 9h3"/></svg><span data-i18n="rp.open">عرض وتصدير التقرير النهائي</span></button>
-        <button id="openFund" class="btn hidden"><span data-i18n="fd.btn">📝 طلب التمويل</span></button>
+        <button id="openFund" class="btn hidden"><span data-i18n="fd.btn">طلب التمويل</span></button>
       </div>
       <div id="team" class="grid md:grid-cols-2 gap-4"></div>
       <div class="card" id="extraSec">
@@ -510,7 +514,7 @@
         </div>
         <div id="tab-timeline" class="p-6"></div>
         <div id="tab-brief" class="p-6 hidden">
-          <div class="flex justify-end mb-2"><button id="copy" class="btn btn-ghost !min-h-[32px] text-xs">📋 نسخ</button></div>
+          <div class="flex justify-end mb-2"><button id="copy" class="btn btn-ghost !min-h-[32px] text-xs">نسخ</button></div>
           <pre id="brief" dir="rtl" class="whitespace-pre-wrap font-sans text-sm-regular leading-7 bg-canvas border border-line p-4 text-start"></pre>
         </div>
       </div>
@@ -521,7 +525,7 @@
     <div class="card">
       <div class="px-6 py-4 border-b border-line text-lg-semibold" data-i18n="card.title">بطاقة المشروع</div>
       <dl id="card" class="p-6 space-y-3 text-sm-regular"></dl>
-      <div class="px-6 pb-4 flex gap-3 text-xs"><span class="text-ok" data-i18n="st.known">✓ معروف</span><span class="text-accent" data-i18n="st.assumed">~ مفترض</span><span class="text-slate" data-i18n="st.missing">؟ ناقص</span></div>
+      <div class="px-6 pb-4 flex gap-3 text-xs"><span class="text-ok" data-i18n="st.known">معروف</span><span class="text-accent" data-i18n="st.assumed">مفترض</span><span class="text-slate" data-i18n="st.missing">ناقص</span></div>
     </div>
     <div class="card">
       <div class="px-6 py-3 border-b border-line flex items-center justify-between gap-2">
@@ -543,7 +547,7 @@
     <div><div class="footer-title" data-i18n="nav.about">عن الصندوق</div><ul class="space-y-3 text-white/70"><li data-i18n="ft.who">من نحن</li><li data-i18n="nav.stories">قصص النجاح</li><li data-i18n="nav.news">الأخبار</li></ul></div>
     <div><div class="footer-title" data-i18n="ft.services">خدماتنا</div>
       <ul class="space-y-3 text-white/70"><li data-i18n="nav.funding">التمويل الثقافي</li><li data-i18n="nav.invest">الاستثمار</li><li data-i18n="nav.accel">المسرعات</li><li data-i18n="nav.incent">الحوافز</li><li data-i18n="nav.vouchers">القسائم</li><li data-i18n="bc.consult">الاستشارات</li>
-        <li class="-mt-1"><a href="/" class="inline-flex items-center gap-1 bg-white text-ink font-semibold px-2.5 py-1" data-i18n="ft.wasl">↳ وصل</a></li></ul></div>
+        <li class="-mt-1"><a href="/" class="inline-flex items-center gap-1 bg-white text-ink font-semibold px-2.5 py-1" data-i18n="ft.wasl">وصل</a></li></ul></div>
     <div><div class="footer-title" data-i18n="ft.support">الدعم والمساعدة</div><ul class="space-y-3 text-white/70"><li data-i18n="nav.contact">تواصل معنا</li><li data-i18n="ft.faq">الأسئلة الشائعة</li><li data-i18n="ft.privacy">سياسة الخصوصية</li></ul></div>
   </div>
   <div class="border-t border-white/10"><div class="max-w-[1440px] mx-auto px-6 md:px-20 py-5 text-xs text-white/50" data-i18n="ft.note">وصل — نموذج أولي توضيحي لخدمة تشكيل الفرق الثقافية (بيانات تجريبية)</div></div>
@@ -556,7 +560,7 @@
       <span class="text-md-medium" data-i18n="rp.bar">التقرير النهائي</span>
       <div class="flex items-center gap-2">
         <button id="printReport" class="btn btn-primary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9V2h12v7M6 18H4v-7h16v7h-2M8 14h8v8H8z"/></svg><span data-i18n="rp.print">طباعة / حفظ PDF</span></button>
-        <button class="modal-x" data-close aria-label="إغلاق">✕</button>
+        <button class="modal-x" data-close aria-label="إغلاق"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
     </div>
     <div id="reportBody" class="rp p-6 md:p-10"></div>
@@ -568,7 +572,7 @@
   <div class="modal-panel !max-w-[720px]">
     <div class="no-print sticky top-0 z-10 bg-white border-b border-line px-5 py-3 flex items-center justify-between gap-3">
       <span id="fdTitle" class="text-md-medium" data-i18n="fd.bar">طلب تمويل من الصندوق الثقافي</span>
-      <button class="modal-x" data-close aria-label="إغلاق">✕</button>
+      <button class="modal-x" data-close aria-label="إغلاق"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div id="fundBody" class="fd p-5 md:p-7"></div>
   </div>
@@ -577,7 +581,7 @@
 <!-- Contact modal (practitioner + affiliated company) -->
 <div id="ctModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="ctName">
   <div class="modal-panel !max-w-[560px]">
-    <button class="modal-x absolute top-3 end-3 z-10" data-close aria-label="إغلاق">✕</button>
+    <button class="modal-x absolute top-3 end-3 z-10" data-close aria-label="إغلاق"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div id="ctBody"></div>
   </div>
 </div>
@@ -585,14 +589,14 @@
 <!-- Practitioner portfolio modal -->
 <div id="pfModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="pfName">
   <div class="modal-panel !max-w-[960px]">
-    <button class="modal-x absolute top-3 end-3 z-10" data-close aria-label="إغلاق">✕</button>
+    <button class="modal-x absolute top-3 end-3 z-10" data-close aria-label="إغلاق"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div id="pfBody"></div>
   </div>
 </div>
 
 <!-- Full-size portfolio photo preview (stacks above the portfolio modal) -->
 <div id="pfZoom" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="pfZoomCap">
-  <button class="modal-x absolute top-3 end-3 z-10" data-close aria-label="إغلاق">✕</button>
+  <button class="modal-x absolute top-3 end-3 z-10" data-close aria-label="إغلاق"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <figure><img id="pfZoomImg" src="" alt="" data-close><figcaption id="pfZoomCap" dir="rtl"></figcaption></figure>
 </div>
 

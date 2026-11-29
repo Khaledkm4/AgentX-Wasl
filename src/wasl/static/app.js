@@ -7,27 +7,38 @@ const pct = (x) => Math.round((x || 0) * 100);
 // ================================================================ i18n
 // Static markup carries Arabic as its default text; elements tagged data-i18n / data-i18n-ph get their English
 // from I18N.en (the Arabic is captured from the DOM on first switch). Dynamic UI strings live in both dictionaries.
+// monochrome inline icons (currentColor), only where a control or marker needs a glyph
+const ic = (d) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = {
+  close: ic('<path d="M6 6l12 12M18 6L6 18"/>'), check: ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  info: ic('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/>'),
+  pin: ic('<path d="M9 3h6l-1 6 3 4H7l3-4zM12 13v8"/>'), flag: ic('<path d="M5 21V4h13l-3 4.5 3 4.5H5"/>'),
+  zoom: ic('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'),
+  expand: ic('<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>'),
+  mic: ic('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  stop: ic('<rect x="7" y="7" width="10" height="10" fill="currentColor"/>'),
+};
 const I18N = {
   ar: {
     title: "وصل — الصندوق الثقافي", langBtn: "English", arrow: "←", sarUnit: "ريال",
-    welcome: "أهلاً بك في وصل! 👋 وش المشروع الثقافي اللي تبي تسويه؟ اشرح لي فكرتك بكلامك العادي، وأنا أساعدك نكمّل التفاصيل ونبني لك الفريق المناسب.",
+    welcome: "أهلاً بك في وصل! وش المشروع الثقافي اللي تبي تسويه؟ اشرح لي فكرتك بكلامك العادي، وأنا أساعدك نكمّل التفاصيل ونبني لك الفريق المناسب.",
     starters: ["فيلم وثائقي قصير", "عرض أزياء تراثي", "معرض أو جناح تراثي"],
-    intakeDone: "تمام! جمعت الصورة الكاملة 👌 راجع شجرة الاحتياجات تحت، وعدّل أو استبعد اللي ما تحتاجه، واقترح عضو لو تبي، ثم اضغط «ابنِ الفريق الآن» أسفل الشجرة.",
+    intakeDone: "تمام! جمعت الصورة الكاملة. راجع شجرة الاحتياجات تحت، وعدّل أو استبعد اللي ما تحتاجه، واقترح عضو لو تبي، ثم اضغط «ابنِ الفريق الآن» أسفل الشجرة.",
     intakeOver: "راجع شجرة الاحتياجات واضغط «ابنِ الفريق الآن» — بعدها تقدر تكمل المحادثة معي كمستشار لمشروعك.",
-    adv: { ready: "فريقك جاهز 🎉 المحادثة ما تقفل: اسألني عن تسلسل العمل بين الفريق، توزيع الميزانية، التصاريح، أو أي تعديل تفكر فيه.",
+    adv: { ready: "فريقك جاهز. المحادثة ما تقفل: اسألني عن تسلسل العمل بين الفريق، توزيع الميزانية، التصاريح، أو أي تعديل تفكر فيه.",
            readyInf: "ما اكتمل الفريق بالشروط الحالية، بس المحادثة مفتوحة: اسألني وش أفضل تنازل أو كيف نعدّل الخطة.",
            ld: "أراجع مشروعك وأجهّز لك الرد…",
            starters: ["وش تسلسل العمل بين الفريق؟", "كيف أوزع الميزانية المتبقية؟", "وش التصاريح المطلوبة؟"] },
     ct: { kicker: "بيانات التواصل", person: "التواصل المباشر", company: "الجهة / الشركة", phone: "الجوال", tel: "الهاتف", email: "البريد",
-          web: "الموقع", call: "اتصال", mail: "مراسلة", visit: "زيارة", portfolio: "عرض ملف الأعمال ←", open: "📇 بيانات التواصل",
+          web: "الموقع", call: "اتصال", mail: "مراسلة", visit: "زيارة", portfolio: "عرض ملف الأعمال ←", open: "بيانات التواصل",
           none: "لا تتوفر بيانات تواصل لهذا العضو لأنه مقترح من خارج قاعدة وصل.", self: "هذه جهة (شركة) — بياناتها أدناه.",
           noCompany: "لا توجد جهة مرتبطة.", demo: "بيانات تجريبية لأغراض العرض فقط." },
     noServer: "تعذر الاتصال بالخادم. تأكد أنه شغال.", errCode: "خطأ {n}",
     ld: { start: "أقرأ فكرتك وأحلل المشروع…", msg: "أفهم ردّك…", build: "أبحث في قاعدة الممارسين وأبني أفضل فريق… (قد يأخذ لحظات)",
           wi: "أعيد الحساب…", conc: "أطبّق التنازل وأعيد البناء…", reject: "العضو اعتذر… أبدّله بالبديل",
           card: "أحدّث التواريخ وأعيد حساب الجدول والفريق والمواعيد الحرجة…", lang: "أحوّل المشروع للعربية…" },
-    health: { ok: "● النظام جاهز", cold: "● النماذج غير محمّلة", nollm: " · بدون LLM", down: "● الخادم غير متصل", checking: "… جارِ الفحص",
-      oldApi: "● الخادم قديم: بدون وضع الإنجليزي", oldApiTip: "نسخة الخادم المنشورة أقدم من وضع اللغة الإنجليزية، فالبيانات تظهر بالعربي. أعد نشر الخادم." },
+    health: { ok: "النظام جاهز", cold: "النماذج غير محمّلة", nollm: " · بدون LLM", down: "الخادم غير متصل", checking: "… جارِ الفحص",
+      oldApi: "الخادم قديم: بدون وضع الإنجليزي", oldApiTip: "نسخة الخادم المنشورة أقدم من وضع اللغة الإنجليزية، فالبيانات تظهر بالعربي. أعد نشر الخادم." },
     FIELDS: { sector: "المجال", fund_fit: "الملاءمة للصندوق", stage: "المرحلة", budget: "الميزانية", funding: "التمويل", city: "المدينة", start_date: "تاريخ البدء", deadline: "التسليم",
               show_date: "تاريخ يوم العرض الرسمي", style: "طابع العمل" },
     dl: { empty: "تظهر هنا تلقائياً المواعيد الحرجة (التصاريح، توفر الفريق، يوم العرض) بمجرد تحديد التواريخ والفريق.", n: "{n} حرجة",
@@ -35,14 +46,14 @@ const I18N = {
     mx: { budget: "الميزانية", loc: "الموقع", avail: "التوفر", exp: "التخصص والخبرة", ofBudget: "من الميزانية",
           local: "مناسب — {city}", remote: "عن بُعد", remoteFrom: "عن بُعد · {city}", oos: "خارج النطاق (+{p}%)",
           full: "متوفر خلال فترة المشروع كاملة", win: "متوفر من {a} إلى {b}", role: "فترة دوره: {a} ← {b}",
-          notCover: "⚠ لا يغطي فترة دوره بالكامل", works: "{n} أعمال موثقة", since: "خبرة منذ {y}", match: "من نفس المجال" },
+          notCover: "لا يغطي فترة دوره بالكامل", works: "{n} أعمال موثقة", since: "خبرة منذ {y}", match: "من نفس المجال" },
     emblem: { male: "العقال المقصب", female: "الهامة التراثية الذهبية" },
-    editHint: "✎ قابل للتعديل",
+    editHint: "قابل للتعديل",
     SECTORS: { film: "إنتاج أفلام", fashion: "أزياء", heritage: "تراث ومعارض" },
     STAGES: { planning: "تخطيط", pre_production: "ما قبل الإنتاج", design: "التصميم" },
-    fd: { open: "📝 افتح نموذج طلب التمويل", after: "ملحوظة: نموذج طلب التمويل يتفعّل بعد ما يخلص بناء الفريق، وبعبّيه لك بالبيانات والفريق.",
-          readyNow: "فريقك جاهز 🎉 تقدر الحين تفتح نموذج طلب التمويل، عبّيته لك بالبيانات والفريق.", team: "الفريق", teamCost: "تكلفة الفريق", ld: "أجهّز لك نموذج طلب التمويل…", sending: "أجهّز طلبك…",
-          note: "عبّيت لك النموذج من كلامك وبطاقة المشروع 🤖 راجعه وعدّل اللي تبيه، وبعدها وافق على الشروط وأرسل.",
+    fd: { open: "افتح نموذج طلب التمويل", after: "ملحوظة: نموذج طلب التمويل يتفعّل بعد ما يخلص بناء الفريق، وبعبّيه لك بالبيانات والفريق.",
+          readyNow: "فريقك جاهز. تقدر الحين تفتح نموذج طلب التمويل، عبّيته لك بالبيانات والفريق.", team: "الفريق", teamCost: "تكلفة الفريق", ld: "أجهّز لك نموذج طلب التمويل…", sending: "أجهّز طلبك…",
+          note: "عبّيت لك النموذج من كلامك وبطاقة المشروع. راجعه وعدّل اللي تبيه، وبعدها وافق على الشروط وأرسل.",
           s1: "بيانات المشروع", s2: "وصف الطلب", s3: "قبل ما ترسل الطلب", ai: "(معبّأ من الوكيل)",
           title: "عنوان المشروع", sector: "المجال", city: "المدينة", start: "تاريخ البدء", end: "تاريخ التسليم",
           budget: "الميزانية الإجمالية (ريال)", amount: "المبلغ المطلوب من الصندوق (ريال)", summary: "وصف المشروع",
@@ -50,37 +61,37 @@ const I18N = {
           permit: "تصريح", doc: "مستند", due: "قبل {d}", prog: "{n} من {t}",
           ckNote: "قائمة مبدئية مبنية على قطاع مشروعك؛ تأكد من الشروط الرسمية في موقع الصندوق قبل التقديم.",
           agree: "أقر بأني اطلعت على {t} وأوافق عليها", terms: "الشروط والأحكام", tPermits: "التصاريح المطلوبة", tDocs: "المستندات المطلوبة",
-          tPledge: "بموافقتك تتعهد بـ:", accepted: "✓ وافق على الشروط والأحكام", needAgree: "وافق على الشروط والأحكام عشان تقدر ترسل", ready: "كل شي جاهز ✓", submit: "إرسال الطلب", later: "أكمل لاحقاً",
+          tPledge: "بموافقتك تتعهد بـ:", accepted: "وافق على الشروط والأحكام", needAgree: "وافق على الشروط والأحكام عشان تقدر ترسل", ready: "كل شي جاهز", submit: "إرسال الطلب", later: "أكمل لاحقاً",
           done: "تم تجهيز طلب التمويل", ref: "الرقم المرجعي", date: "تاريخ التجهيز",
           demo: "نسخة تجريبية: الطلب ما ينرسل فعلياً للصندوق، احفظه PDF وقدّمه عبر بوابة الصندوق الرسمية.",
-          print: "طباعة / حفظ PDF", close: "إغلاق", chat: "✅ جهزت طلب التمويل برقم {ref}. تقدر تفتحه وتطبعه من الزر:", view: "📄 عرض طلب التمويل" },
+          print: "طباعة / حفظ PDF", close: "إغلاق", chat: "جهزت طلب التمويل برقم {ref}. تقدر تفتحه وتطبعه من الزر:", view: "عرض طلب التمويل" },
     FIT: { fit: "مناسب مبدئياً", partial: "مناسب جزئياً", unfit: "غير مناسب" },
     FUNDING: { requested: "طلب تمويل", not_needed: "لا يحتاج تمويل", undecided: "لم يحدد" },
     PHASES: { pre_production: "ما قبل الإنتاج", production: "الإنتاج", post_production: "ما بعد الإنتاج", distribution: "التوزيع",
       design: "التصميم", show: "العرض", marketing: "التسويق", research: "البحث", build: "التنفيذ", operation: "التشغيل" },
     STATUS: { clarifying: "محادثة", needs_review: "مراجعة الاحتياجات", built: "الفريق جاهز", infeasible: "غير ممكن حالياً" },
     SCORE: { specialty: "التخصص", past_work_similarity: "تشابه الأعمال", location: "الموقع", budget: "الميزانية", availability: "التوفر" },
-    PILL: { known: "✓ معروف", assumed: "~ مفترض", missing: "؟ ناقص" },
+    PILL: { known: "معروف", assumed: "مفترض", missing: "ناقص" },
     TYPE: { individual: "فرد", company: "شركة" },
     none: "لا يوجد", noEvents: "لا يوجد بعد", tipsLead: "اقتراح إضافي (خارج أدوار الدليل):",
-    build: "ابنِ الفريق الآن ←", rebuild: "↻ أعد بناء الفريق",
+    build: "ابنِ الفريق الآن ←", rebuild: "أعد بناء الفريق",
     tree: { root: "المشروع", core: "أدوار أساسية", important: "أدوار مهمة", optional: "أدوار مكملة",
             coreEn: "Core / Mandatory", importantEn: "Important", optionalEn: "Optional",
             mentioned: "ذكرته", inferred: "مستنتج", remote: "عن بُعد", conf: "الثقة", imp: "الأهمية", drop: "استبعد",
-            risk: "⚠️ لو تجاهلته:", pinned: "📌 مثبّت:",
+            risk: "لو تجاهلته:", pinned: "مثبّت:",
             lvl: { core: "أساسي", important: "مهم", optional: "مكمّل" }, nNeeds: "{n} احتياجات", budget: "الميزانية",
             needs: "الاحتياجات", due: "التسليم", period: "الفترة", level: "المستوى", source: "المصدر", place: "العمل عن بُعد",
             yes: "ممكن", no: "حضوري", back: "رجوع للشجرة", restore: "أعد الدور", dropped: "مستبعد",
             hint: "اضغط أي مرحلة أو دور للتكبير عليه · اسحب للتحريك · Ctrl + عجلة الماوس للتكبير",
             zin: "تكبير", zout: "تصغير", zreset: "عرض الشجرة كاملة", full: "الشجرة كاملة",
             aria: "شجرة الاحتياجات. اضغط مرحلة أو دوراً للتكبير عليه، Escape أو صفر للعودة للشجرة كاملة، الأسهم للتحريك، + و − للتكبير والتصغير." },
-    card: { fit: "ملاءمة", rising: "🌟 موهبة صاعدة", collab: "🤝 عمل مشترك", licensed: "✓ مرخص", backup: "البديل:",
-            reject: "محاكاة رفض العضو", pinned: "📌 مقترح منك", external: "من خارج القاعدة",
-            oos: "↔ خارج نطاقه المعتاد", oosBase: "الأتعاب الأساسية", oosFee: "إضافة",
+    card: { fit: "ملاءمة", rising: "موهبة صاعدة", collab: "عمل مشترك", licensed: "مرخص", backup: "البديل:",
+            reject: "محاكاة رفض العضو", pinned: "مقترح منك", external: "من خارج القاعدة",
+            oos: "خارج نطاقه المعتاد", oosBase: "الأتعاب الأساسية", oosFee: "إضافة",
             extNote: "عضو اقترحته من خارج قاعدة الممارسين: ثبّتناه في الدور وخصمنا أتعابه من الميزانية، وبنينا بقية الفريق حوله." },
-    sum: { cost: "التكلفة:", budget: "الميزانية:", left: "المتبقي:", ok: "✓ اجتاز الفحص النهائي", warn: "⚠️ ملاحظات بالفحص" },
-    inf: { head: "⛔ ما قدرنا نكوّن فريق بالشروط الحالية", conc: "أقل تنازل يحل المشكلة (اختر واحد):", tryWi: "جرّب تعديل الميزانية أو الجدول من شريط «ماذا لو؟»." },
-    copy: "📋 نسخ", copied: "✓ تم النسخ", copyFail: "تعذّر النسخ، انسخ النص يدوياً.", micFail: "ما قدرت أسمعك، جرّب مرة ثانية أو اكتب.",
+    sum: { cost: "التكلفة:", budget: "الميزانية:", left: "المتبقي:", ok: "اجتاز الفحص النهائي", warn: "ملاحظات بالفحص" },
+    inf: { head: "ما قدرنا نكوّن فريق بالشروط الحالية", conc: "أقل تنازل يحل المشكلة (اختر واحد):", tryWi: "جرّب تعديل الميزانية أو الجدول من شريط «ماذا لو؟»." },
+    copy: "نسخ", copied: "تم النسخ", copyFail: "تعذّر النسخ، انسخ النص يدوياً.", micFail: "ما قدرت أسمعك، جرّب مرة ثانية أو اكتب.",
     pin: { title: "اقترح عضواً ونبني الفريق حوله", sub: "اختياري — يُثبَّت العضو في دوره كشرط إلزامي، ويُحسب الباقي حول ميزانيته وتوفره وشبكة تعاوناته.",
            db: "من قاعدة الممارسين", custom: "اسم من خارجها", role: "الدور", search: "ابحث بالاسم أو التخصص أو المدينة…",
            name: "اسم الشخص", cost: "الأتعاب التقديرية (اختياري)", add: "ثبّت", empty: "لا يوجد أعضاء مقترحون بعد.",
@@ -97,29 +108,29 @@ const I18N = {
           checkWarn: "ملاحظات الفحص النهائي:", foot: "أُعدّ هذا التقرير آلياً بواسطة وصل من بيانات تجريبية؛ التكاليف تقديرية وتخضع للتفاوض.",
           style: "طابع العمل", idea: "الفكرة", deadlines: "المواعيد الحرجة والالتزامات", noDeadlines: "لا توجد مواعيد حرجة حالياً." },
     pf: { kicker: "ملف الممارس", fee: "نطاق الأتعاب", collab: "تعاونات سابقة", works: "معرض الأعمال", remote: "يعمل عن بُعد",
-          verified: "✓ ترخيص موثّق", rising: "🌟 موهبة صاعدة", inTeam: "في فريقك: ", noWorks: "لا توجد أعمال مسجلة في قاعدة وصل لهذا العضو.",
+          verified: "ترخيص موثّق", rising: "موهبة صاعدة", inTeam: "في فريقك: ", noWorks: "لا توجد أعمال مسجلة في قاعدة وصل لهذا العضو.",
           extNote: "هذا العضو مقترح من خارج قاعدة الممارسين، لذلك لا يتوفر له ملف أعمال موثّق.", with: "بالتعاون مع", unknownFee: "غير محدد", zoom: "عرض الصورة بالحجم الكامل" },
   },
   en: {
     title: "Wasl — Cultural Development Fund", langBtn: "العربية", arrow: "→", sarUnit: "SAR",
-    welcome: "Welcome to Wasl! 👋 What cultural project do you have in mind? Describe it in your own words and I'll fill in the details and build the right team.",
+    welcome: "Welcome to Wasl! What cultural project do you have in mind? Describe it in your own words and I'll fill in the details and build the right team.",
     starters: ["Short documentary", "Heritage fashion show", "Heritage exhibition or pavilion"],
-    intakeDone: "Great — I have the full picture 👌 Review the needs tree below, drop what you don't need, optionally suggest a member, then press “Build the team” under the tree.",
+    intakeDone: "Great — I have the full picture. Review the needs tree below, drop what you don't need, optionally suggest a member, then press “Build the team” under the tree.",
     intakeOver: "Review the needs tree and press “Build the team” — after that you can keep chatting with me as your project advisor.",
-    adv: { ready: "Your team is ready 🎉 The chat stays open: ask me about the workflow between members, how to use the remaining budget, permits, or any change you're considering.",
+    adv: { ready: "Your team is ready. The chat stays open: ask me about the workflow between members, how to use the remaining budget, permits, or any change you're considering.",
            readyInf: "No team fits the current constraints yet, but the chat stays open: ask me which concession makes most sense or how to adjust the plan.",
            ld: "Reviewing your project…",
            starters: ["What's the workflow between members?", "How should I use the remaining budget?", "Which permits do I need?"] },
     ct: { kicker: "CONTACT DETAILS", person: "Direct contact", company: "Company / affiliation", phone: "Mobile", tel: "Phone", email: "Email",
-          web: "Website", call: "Call", mail: "Email", visit: "Visit", portfolio: "View portfolio →", open: "📇 Contact details",
+          web: "Website", call: "Call", mail: "Email", visit: "Visit", portfolio: "View portfolio →", open: "Contact details",
           none: "No contact details: this member was suggested from outside the Wasl database.", self: "This is a company — its details are below.",
           noCompany: "No affiliated company.", demo: "Demo data for illustration only." },
     noServer: "Can't reach the server. Make sure it is running.", errCode: "Error {n}",
     ld: { start: "Reading your idea and analysing the project…", msg: "Understanding your reply…", build: "Searching practitioners and building the best team… (may take a moment)",
           wi: "Recalculating…", conc: "Applying the concession and rebuilding…", reject: "Member declined… swapping in the backup",
           card: "Updating dates and recalculating schedule, team and critical deadlines…", lang: "Switching the project to English…" },
-    health: { ok: "● System ready", cold: "● Models not loaded", nollm: " · no LLM", down: "● Server offline", checking: "… checking",
-      oldApi: "● Outdated backend: no English mode", oldApiTip: "The deployed backend predates English mode, so chat, tree and report data stay in Arabic. Redeploy the backend." },
+    health: { ok: "System ready", cold: "Models not loaded", nollm: " · no LLM", down: "Server offline", checking: "… checking",
+      oldApi: "Outdated backend: no English mode", oldApiTip: "The deployed backend predates English mode, so chat, tree and report data stay in Arabic. Redeploy the backend." },
     FIELDS: { sector: "Sector", fund_fit: "Fund fit", stage: "Stage", budget: "Budget", funding: "Funding", city: "City", start_date: "Start date", deadline: "Deadline",
               show_date: "Official show / launch date", style: "Work style" },
     dl: { empty: "Critical deadlines (permits, team availability, show day) appear here automatically once dates and the team are set.", n: "{n} critical",
@@ -127,14 +138,14 @@ const I18N = {
     mx: { budget: "Budget", loc: "Location", avail: "Availability", exp: "Specialty & experience", ofBudget: "of budget",
           local: "Good fit — {city}", remote: "Remote", remoteFrom: "Remote · {city}", oos: "Out of scope (+{p}%)",
           full: "Available for the whole project period", win: "Available {a} – {b}", role: "Role window: {a} → {b}",
-          notCover: "⚠ Doesn't fully cover the role window", works: "{n} documented works", since: "Since {y}", match: "Same sector" },
+          notCover: "Doesn't fully cover the role window", works: "{n} documented works", since: "Since {y}", match: "Same sector" },
     emblem: { male: "Iqal Muqassab (gold-threaded iqal)", female: "Golden heritage Hama (headpiece)" },
-    editHint: "✎ Editable",
+    editHint: "Editable",
     SECTORS: { film: "Film production", fashion: "Fashion", heritage: "Heritage & exhibitions" },
     STAGES: { planning: "Planning", pre_production: "Pre-production", design: "Design" },
-    fd: { open: "📝 Open the funding application", after: "Note: the funding application opens once the team is built; I'll fill it in with your project details and team.",
-          readyNow: "Your team is ready 🎉 You can now open the funding application — I've filled it in with your details and team.", team: "Team", teamCost: "Team cost", ld: "Preparing your funding application…", sending: "Preparing your application…",
-          note: "I filled in the form from our chat and the project card 🤖 Review and edit anything, then accept the terms and submit.",
+    fd: { open: "Open the funding application", after: "Note: the funding application opens once the team is built; I'll fill it in with your project details and team.",
+          readyNow: "Your team is ready. You can now open the funding application — I've filled it in with your details and team.", team: "Team", teamCost: "Team cost", ld: "Preparing your funding application…", sending: "Preparing your application…",
+          note: "I filled in the form from our chat and the project card. Review and edit anything, then accept the terms and submit.",
           s1: "Project details", s2: "Application text", s3: "Before you submit", ai: "(filled by the agent)",
           title: "Project title", sector: "Sector", city: "City", start: "Start date", end: "Delivery date",
           budget: "Total budget (SAR)", amount: "Amount requested from the fund (SAR)", summary: "Project description",
@@ -142,37 +153,37 @@ const I18N = {
           permit: "Permit", doc: "Document", due: "by {d}", prog: "{n} of {t}",
           ckNote: "A preliminary list based on your project's sector; check the fund's official requirements before applying.",
           agree: "I have read and accept the {t}", terms: "terms and conditions", tPermits: "Required permits", tDocs: "Required documents",
-          tPledge: "By accepting, you commit to:", accepted: "✓ Terms and conditions accepted", needAgree: "Accept the terms and conditions to submit", ready: "All set ✓", submit: "Submit application", later: "Finish later",
+          tPledge: "By accepting, you commit to:", accepted: "Terms and conditions accepted", needAgree: "Accept the terms and conditions to submit", ready: "All set", submit: "Submit application", later: "Finish later",
           done: "Funding application ready", ref: "Reference", date: "Prepared on",
           demo: "Demo: the application is not actually sent to the fund. Save it as PDF and submit it through the fund's official portal.",
-          print: "Print / save PDF", close: "Close", chat: "✅ Your funding application {ref} is ready. You can open and print it here:", view: "📄 View funding application" },
+          print: "Print / save PDF", close: "Close", chat: "Your funding application {ref} is ready. You can open and print it here:", view: "View funding application" },
     FIT: { fit: "Likely fit", partial: "Partial fit", unfit: "Not a fit" },
     FUNDING: { requested: "Funding request", not_needed: "No funding needed", undecided: "Undecided" },
     PHASES: { pre_production: "Pre-production", production: "Production", post_production: "Post-production", distribution: "Distribution",
       design: "Design", show: "Show", marketing: "Marketing", research: "Research", build: "Build", operation: "Operation" },
     STATUS: { clarifying: "Chat", needs_review: "Needs review", built: "Team ready", infeasible: "Not feasible yet" },
     SCORE: { specialty: "Specialty", past_work_similarity: "Past-work fit", location: "Location", budget: "Budget", availability: "Availability" },
-    PILL: { known: "✓ Known", assumed: "~ Assumed", missing: "? Missing" },
+    PILL: { known: "Known", assumed: "Assumed", missing: "Missing" },
     TYPE: { individual: "Individual", company: "Company" },
     none: "None", noEvents: "Nothing yet", tipsLead: "Extra suggestion (outside the playbook roles):",
-    build: "Build the team →", rebuild: "↻ Rebuild the team",
+    build: "Build the team →", rebuild: "Rebuild the team",
     tree: { root: "PROJECT", core: "Core roles", important: "Important roles", optional: "Optional roles",
             coreEn: "أدوار أساسية", importantEn: "أدوار مهمة", optionalEn: "أدوار مكملة",
             mentioned: "You mentioned", inferred: "Inferred", remote: "Remote", conf: "Confidence", imp: "Importance", drop: "Drop",
-            risk: "⚠️ If ignored:", pinned: "📌 Pinned:",
+            risk: "If ignored:", pinned: "Pinned:",
             lvl: { core: "Core", important: "Important", optional: "Optional" }, nNeeds: "{n} needs", budget: "Budget",
             needs: "Needs", due: "Delivery", period: "Period", level: "Level", source: "Source", place: "Remote work",
             yes: "Possible", no: "On-site", back: "Back to tree", restore: "Restore role", dropped: "Dropped",
             hint: "Click any phase or role to zoom in · Drag to pan · Ctrl + wheel to zoom",
             zin: "Zoom in", zout: "Zoom out", zreset: "Show the full tree", full: "Full tree",
             aria: "Needs tree. Click a phase or a role to zoom in on it; Escape or 0 returns to the full tree; arrow keys pan; + and − zoom." },
-    card: { fit: "Fit", rising: "🌟 Rising talent", collab: "🤝 Worked together", licensed: "✓ Licensed", backup: "Backup:",
-            reject: "Simulate decline", pinned: "📌 Your pick", external: "External",
-            oos: "↔ Outside usual scope", oosBase: "Base fee", oosFee: "Extra",
+    card: { fit: "Fit", rising: "Rising talent", collab: "Worked together", licensed: "Licensed", backup: "Backup:",
+            reject: "Simulate decline", pinned: "Your pick", external: "External",
+            oos: "Outside usual scope", oosBase: "Base fee", oosFee: "Extra",
             extNote: "A person you suggested from outside the practitioner database: locked into this role, fee deducted from the budget, the rest of the team built around them." },
-    sum: { cost: "Cost:", budget: "Budget:", left: "Remaining:", ok: "✓ Passed final check", warn: "⚠️ Check notes" },
-    inf: { head: "⛔ We couldn't form a team under the current constraints", conc: "Smallest concession that fixes it (pick one):", tryWi: "Try adjusting budget or schedule in the What-If bar." },
-    copy: "📋 Copy", copied: "✓ Copied", copyFail: "Couldn't copy — please copy manually.", micFail: "Couldn't hear you — try again or type.",
+    sum: { cost: "Cost:", budget: "Budget:", left: "Remaining:", ok: "Passed final check", warn: "Check notes" },
+    inf: { head: "We couldn't form a team under the current constraints", conc: "Smallest concession that fixes it (pick one):", tryWi: "Try adjusting budget or schedule in the What-If bar." },
+    copy: "Copy", copied: "Copied", copyFail: "Couldn't copy — please copy manually.", micFail: "Couldn't hear you — try again or type.",
     pin: { title: "Suggest a member to build the team around", sub: "Optional — the member is locked into their role as a hard constraint; the rest is optimised around their fee, availability and collaborator network.",
            db: "From practitioners", custom: "External name", role: "Role", search: "Search by name, specialty or city…",
            name: "Person's name", cost: "Estimated fee (optional)", add: "Pin", empty: "No suggested members yet.",
@@ -189,7 +200,7 @@ const I18N = {
           checkWarn: "Final-check notes:", foot: "Generated automatically by Wasl from demo data; costs are estimates and subject to negotiation.",
           style: "Work style", idea: "Idea", deadlines: "Critical deadlines & constraints", noDeadlines: "No critical deadlines right now." },
     pf: { kicker: "PRACTITIONER PROFILE", fee: "Fee range", collab: "Past collaborators", works: "Portfolio", remote: "Works remotely",
-          verified: "✓ Verified license", rising: "🌟 Rising talent", inTeam: "In your team: ", noWorks: "No works recorded in the Wasl database for this member.",
+          verified: "Verified license", rising: "Rising talent", inTeam: "In your team: ", noWorks: "No works recorded in the Wasl database for this member.",
           extNote: "This member was suggested from outside the practitioner database, so no verified portfolio is available.", with: "With", unknownFee: "Not set", zoom: "View full-size photo" },
     // static markup
     "stamp.official": "An official website of the Government of Saudi Arabia", "stamp.how": "How to verify",
@@ -208,11 +219,11 @@ const I18N = {
     "ph.input": "Type your idea or answer here…",
     "s2.step": "STEP 2", "s2.title": "Review the needs", "s2.sub": "Needs tree by project phase",
     "wi.title": "What if?", "wi.budget": "Budget", "wi.sar": "SAR", "wi.shift": "Shift schedule", "wi.days": "days", "wi.remote": "Remote work",
-    "wi.apply": "Apply", "wi.pin": "📌 Suggest a member", "rp.open": "View & export final report", "rp.bar": "Final report", "rp.print": "Print / Save PDF",
-    "fd.bar": "Funding application — Cultural Development Fund", "fd.btn": "📝 Funding application", "tab.timeline": "Timeline", "tab.brief": "Project brief", "card.title": "Project card",
-    "st.known": "✓ Known", "st.assumed": "~ Assumed", "st.missing": "? Missing", "dl.title": "Critical Deadlines",
+    "wi.apply": "Apply", "wi.pin": "Suggest a member", "rp.open": "View & export final report", "rp.bar": "Final report", "rp.print": "Print / Save PDF",
+    "fd.bar": "Funding application — Cultural Development Fund", "fd.btn": "Funding application", "tab.timeline": "Timeline", "tab.brief": "Project brief", "card.title": "Project card",
+    "st.known": "Known", "st.assumed": "Assumed", "st.missing": "Missing", "dl.title": "Critical Deadlines",
     "ft.about": "The Cultural Development Fund was founded in 2021 to empower the cultural sector and strengthen its sustainability, in support of Saudi Vision 2030.",
-    "ft.who": "Who we are", "ft.services": "Our services", "ft.wasl": "↳ Wasl", "ft.support": "Support", "ft.faq": "FAQ", "ft.privacy": "Privacy policy",
+    "ft.who": "Who we are", "ft.services": "Our services", "ft.wasl": "Wasl", "ft.support": "Support", "ft.faq": "FAQ", "ft.privacy": "Privacy policy",
     "ft.note": "Wasl — illustrative prototype of a cultural team-building service (demo data)",
   },
 };
@@ -372,7 +383,7 @@ async function loadPrs() {
     if (want === LANG) { PRS = Object.fromEntries(list.map((p) => [p.id, p])); PRS_LANG = want; } } catch {}
   return PRS;
 }
-function showError(m) { $("#errorText").textContent = "⚠️ " + m; $("#error").classList.remove("hidden"); }
+function showError(m) { $("#errorText").textContent = m; $("#error").classList.remove("hidden"); }
 function setLoading(label) {
   $$("button").forEach((b) => (b.disabled = !!label && !b.closest("#error")));
   $("#loading")?.remove();
@@ -530,13 +541,13 @@ function renderNeeds(r) {
     edges += `<path class="nt-edge" d="M${mid} 210 H${cx} V245"/><g class="nt-branch" data-g="${gi}">
       <path class="nt-edge" d="M${cx} 323 V337 Q${cx} 344 ${cx + 8 * s} 344 H${side - 8 * s} Q${side} 344 ${side} 352 V${lastY + 58}"/>`;
     nodes += `<section class="nt-node nt-group" data-g="${gi}" role="button" tabindex="0" style="left:${x}px" aria-label="${esc(tm("PHASES", g.phase) || "—")}">
-      <h3>${esc(tm("PHASES", g.phase) || "—")}</h3><small>${dates ? `<bdi>${dates}</bdi> · ` : ""}${T("tree.nNeeds", { n: num(g.needs.length) })}</small><span class="nt-toggle" aria-hidden="true">⌕</span></section>`;
+      <h3>${esc(tm("PHASES", g.phase) || "—")}</h3><small>${dates ? `<bdi>${dates}</bdi> · ` : ""}${T("tree.nNeeds", { n: num(g.needs.length) })}</small><span class="nt-toggle" aria-hidden="true">${IC.zoom}</span></section>`;
     g.needs.forEach((nd, i) => {
       const y = NT_ROLE_Y + i * NT_STEP, lv = level(nd.importance), pin = PINS.find((p) => p.need_id === nd.id);
       nodes += `<section class="nt-node nt-role lvl-${lv}${nd.mentioned ? "" : " suggested"}${NT.dropped.has(nd.id) ? " dropped" : ""}" data-g="${gi}" data-need="${esc(nd.id)}"
           role="button" tabindex="0" style="left:${x + 10}px;top:${y}px" aria-label="${esc(nd.role)}">
         <svg class="nt-shape" viewBox="0 0 250 84" aria-hidden="true"><path d="${NT_ARCH}"/></svg>
-        ${nd.mentioned ? "" : `<span class="nt-badge">${T("tree.inferred")}</span>`}${pin ? `<span class="nt-pin" title="${esc(pinName(pin))}">📌</span>` : ""}
+        ${nd.mentioned ? "" : `<span class="nt-badge">${T("tree.inferred")}</span>`}${pin ? `<span class="nt-pin" title="${esc(pinName(pin))}">${IC.pin}</span>` : ""}
         <h4 dir="auto">${esc(nd.role)}</h4>
         <div class="nt-details"><span>${T("tree.lvl." + lv)}</span><strong>${num(pct(nd.importance))}%</strong></div></section>`;
       edges += `<path class="nt-edge" d="M${side} ${y + 58} H${cardEdge}"/><circle class="nt-joint" cx="${side}" cy="${y + 58}" r="3"/>`;
@@ -556,13 +567,13 @@ function renderNeeds(r) {
         ${nodes}
       </div>
       <aside class="nt-panel" aria-live="polite"></aside>
-      <div class="nt-ctl"><button type="button" data-ntz="in" aria-label="${T("tree.zin")}" title="${T("tree.zin")}">+</button><button type="button" data-ntz="out" aria-label="${T("tree.zout")}" title="${T("tree.zout")}">−</button><button type="button" data-ntz="reset" class="nt-reset" title="${T("tree.zreset")}">⤢ <span>${T("tree.full")}</span></button></div>
+      <div class="nt-ctl"><button type="button" data-ntz="in" aria-label="${T("tree.zin")}" title="${T("tree.zin")}">+</button><button type="button" data-ntz="out" aria-label="${T("tree.zout")}" title="${T("tree.zout")}">−</button><button type="button" data-ntz="reset" class="nt-reset" title="${T("tree.zreset")}">${IC.expand} <span>${T("tree.full")}</span></button></div>
       <div class="nt-hint">${T("tree.hint")}</div>
     </div>
     <div hidden>${r.needs.map((nd) => `<input type="checkbox" class="drop" value="${esc(nd.id)}" ${NT.dropped.has(nd.id) ? "checked" : ""}>`).join("")}</div>`;
   ntWire(r);
   const tips = r.tips || [];
-  $("#tips").innerHTML = tips.length ? `💡 ${T("tipsLead")} ` + tips.map(esc).join(" · ") : "";
+  $("#tips").innerHTML = tips.length ? `${T("tipsLead")} ` + tips.map(esc).join(" · ") : "";
 }
 function ntWire(r) {
   const box = $("#needs .nt-stage-box"), tree = box.querySelector(".nt-tree"), panel = box.querySelector(".nt-panel");
@@ -655,7 +666,7 @@ function ntWire(r) {
     const d = drag; drag = null; box.classList.remove("panning");
     if (!d.moved && e.type === "pointerup") tap(d.el); };
   box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
-  // plain wheel keeps scrolling the page; Ctrl/⌘ + wheel (and trackpad pinch) zooms the tree around the pointer
+  // plain wheel keeps scrolling the page; Ctrl/Cmd + wheel (and trackpad pinch) zooms the tree around the pointer
   box.addEventListener("wheel", (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); tree.classList.remove("fly");
     const b = box.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.002), e.clientX - b.left, e.clientY - b.top); }, { passive: false });
   box.addEventListener("dblclick", (e) => { if (!e.target.closest(".nt-node,.nt-panel,.nt-ctl")) reset(); });
@@ -697,7 +708,7 @@ function renderPinHost(host) {
   const nameOf = (id) => S.needs.find((n) => n.id === id)?.role || id;
   host.innerHTML = `
     <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
-      <div class="max-w-xl"><div class="font-bold text-sm text-ink">📌 ${T("pin.title")}</div><div class="text-xs text-muted leading-5 mt-0.5">${T("pin.sub")}</div></div>
+      <div class="max-w-xl"><div class="font-bold text-sm text-ink">${T("pin.title")}</div><div class="text-xs text-muted leading-5 mt-0.5">${T("pin.sub")}</div></div>
       <div class="seg" role="tablist"><button type="button" data-pinmode="db" class="${mode === "db" ? "on" : ""}">${T("pin.db")}</button><button type="button" data-pinmode="custom" class="${mode === "custom" ? "on" : ""}">${T("pin.custom")}</button></div>
     </div>
     <div class="grid gap-2 ${mode === "db" ? "md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]" : "md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,.9fr)_auto]"} text-ink">
@@ -708,8 +719,8 @@ function renderPinHost(host) {
       <button type="button" class="btn btn-primary" data-pinadd>${T("pin.add")}</button>
     </div>
     <div class="flex flex-wrap gap-2 mt-3">${PINS.length ? PINS.map((p) => `
-      <span class="pin-chip"><span>📌 <b>${esc(pinName(p))}</b>${p.practitioner_id ? "" : ` <span class="text-muted">(${T("pin.ext")})</span>`} ${T("arrow")} ${esc(nameOf(p.need_id))}${p.estimated_cost != null ? ` · ${sar(p.estimated_cost)}` : ""}</span>
-        <button type="button" data-unpin="${esc(p.need_id)}" aria-label="remove">✕</button></span>`).join("")
+      <span class="pin-chip"><span><b>${esc(pinName(p))}</b>${p.practitioner_id ? "" : ` <span class="text-muted">(${T("pin.ext")})</span>`} ${T("arrow")} ${esc(nameOf(p.need_id))}${p.estimated_cost != null ? ` · ${sar(p.estimated_cost)}` : ""}</span>
+        <button type="button" data-unpin="${esc(p.need_id)}" aria-label="remove">${IC.close}</button></span>`).join("")
       : `<span class="text-xs text-muted">${T("pin.empty")}</span>`}</div>`;
 }
 function renderPinResults(host) {
@@ -722,7 +733,7 @@ function renderPinResults(host) {
     .slice(0, 8);
   box.innerHTML = list.length ? list.map((p) => `
     <button type="button" data-pinpick="${esc(p.id)}" class="${host.dataset.sel === p.id ? "on" : ""}">
-      <span class="min-w-0"><b>${esc(p.name)}</b>${p.is_rising_talent ? " 🌟" : ""}<span class="block text-xs text-muted truncate">${esc(p.specialty)} · ${esc(p.city)}</span></span>
+      <span class="min-w-0"><b>${esc(p.name)}</b>${p.is_rising_talent ? ` <span class="text-[11px] text-accent font-normal">${T("card.rising")}</span>` : ""}<span class="block text-xs text-muted truncate">${esc(p.specialty)} · ${esc(p.city)}</span></span>
       <span class="text-xs text-muted whitespace-nowrap">${sar(p.typical_fee_min)} – ${num(p.typical_fee_max)}</span></button>`).join("")
     : `<div class="p-3 text-xs text-muted">${T("pin.noRes")}</div>`;
   box.hidden = false;
@@ -750,7 +761,7 @@ async function pinsChanged() {
 
 // ---------------------------------------------------------------- results
 const nameBtn = (id, name, cls = "") => `<button type="button" class="pname ${cls}" data-contact="${esc(id)}">${esc(name)}</button>`;
-const companyBtn = (id, name) => `<button type="button" class="cname" data-contact="${esc(id)}" data-focus="company">🏢 ${esc(name)}</button>`;
+const companyBtn = (id, name) => `<button type="button" class="cname" data-contact="${esc(id)}" data-focus="company">${esc(name)}</button>`;
 const contactOf = (id) => PRS[id]?.contact || S?.team?.find((m) => m.practitioner.id === id)?.practitioner?.contact || null;
 function collabIds(r) {
   return new Set((r.notes || []).filter((n) => n.startsWith("collaboration bonus")).flatMap((n) => n.replace(/^collaboration bonus: | worked together before$/g, "").split(" & ")));
@@ -767,12 +778,12 @@ function memberMetrics(m, sector) {
   const row = (k, body) => `<div class="mx"><span class="mx-k">${MX_IC[k]}${T("mx." + k)}</span><div class="min-w-0">${body}</div></div>`;
   const locTxt = loc.kind === "out_of_scope" ? T("mx.oos", { p: num(loc.surcharge_pct ?? 5) })
     : loc.kind === "remote" ? T("mx.remoteFrom", { city: esc(loc.city || "") }) : T("mx.local", { city: esc(loc.city || p.city || "—") });
-  const availTxt = a.full ? `<span class="avail-full">✓ ${T("mx.full")}</span>`
+  const availTxt = a.full ? `<span class="avail-full">${T("mx.full")}</span>`
     : a.from ? `<span class="avail-win">${T("mx.win", { a: fmtDate(a.from), b: fmtDate(a.to) })}</span>` : "—";
   const tags = [...(p.specialties || []).slice(0, 3).map((s) => `<span class="tag">${esc(s)}</span>`),
     p.works_count ? `<span class="tag gold">${T("mx.works", { n: num(p.works_count) })}</span>` : "",
     p.since ? `<span class="tag gold">${T("mx.since", { y: esc(p.since) })}</span>` : "",
-    sector && (p.sectors || []).includes(sector) ? `<span class="tag">✓ ${T("mx.match")}</span>` : ""].filter(Boolean).join(" ");
+    sector && (p.sectors || []).includes(sector) ? `<span class="tag">${T("mx.match")}</span>` : ""].filter(Boolean).join(" ");
   return `<div class="border-y border-line py-1">
     ${row("budget", `<span class="mx-big">${share(m.budget_share)}</span> <span class="text-muted text-xs">${T("mx.ofBudget")}</span> <span class="text-xs text-sub">· ${sar(m.estimated_cost)}</span>`)}
     ${row("loc", `<span class="loc ${esc(loc.kind || "local")}"><i></i>${locTxt}</span>`)}
@@ -880,7 +891,7 @@ function ganttHTML(r) {
       <div class="gs-tr"><div class="gs-bar c${i % 4}" style="inset-inline-start:${left}%;width:${w}%">${esc(day(s))} ${T("arrow")} ${esc(day(e))}</div>
         ${team ? `<div class="gs-team" style="${left + w / 2 > 55 ? `padding-inline-end:${Math.max(0, 100 - left - w)}%;text-align:end` : `padding-inline-start:${left}%`}">${team}</div>` : ""}</div></div>`;
   }).join("");
-  const msRow = ms.length ? `<div class="gs-row gs-msrow"><div class="gs-lab"><span class="gs-n gs-flag">⚑</span><div><b>${gt.ms}</b></div></div>
+  const msRow = ms.length ? `<div class="gs-row gs-msrow"><div class="gs-lab"><span class="gs-n gs-flag">${IC.flag}</span><div><b>${gt.ms}</b></div></div>
       <div class="gs-tr">${ms.map((x, i) => { const p = pos(x.at + DAY / 2), side = p < 22 ? "s" : p > 78 ? "e" : "c";
         return `<span class="gs-ms" style="inset-inline-start:${p}%">
           <button type="button" class="gs-pin ${x.sev}" aria-expanded="false" aria-label="${esc(x.label)}">${num(i + 1)}</button>
@@ -1131,7 +1142,7 @@ async function openPortfolio(id) {
               data-sector="${esc(sector)}" data-key="${esc(p.id + w.title)}" data-year="${esc(w.year)}" aria-label="${esc(w.title)} — ${T("pf.zoom")}">
               <img src="${esc(w.image_url)}" alt="${esc(w.title)} — ${esc(w.description)}" loading="lazy" decoding="async"
                 class="aspect-video w-full object-cover rounded-xl transition-transform duration-500 ease-out group-hover:scale-105" onerror="pfImgFail(this)">
-              <span class="pf-zoom" aria-hidden="true">⤢</span>`
+              <span class="pf-zoom" aria-hidden="true">${IC.expand}</span>`
             : `<div class="pf-art">${poster(sector, p.id + w.title, w.year)}`}
             <div class="cap"><div class="text-xs opacity-80">${esc(w.year)} · ${esc(w.role)}</div><div class="font-bold text-lg leading-7">${esc(w.title)}</div></div>
           ${w.image_url ? "</button>" : "</div>"}
@@ -1215,7 +1226,7 @@ function renderFund() {
   const sector = [r.sector, ...(r.secondary_sectors || [])].filter(Boolean).map((x) => tm("SECTORS", x)).join(" + ");
   const est = r.budget_estimate?.low ? `<small class="fd-full text-xs text-muted">${f.est.replace("{lo}", num(r.budget_estimate.low)).replace("{hi}", num(r.budget_estimate.high))}</small>` : "";
   body.innerHTML = `
-    <div class="fd-note"><span>🤖</span><span>${f.note}</span></div>
+    <div class="fd-note"><span>${IC.info}</span><span>${f.note}</span></div>
     <div class="fd-sec"><h4>${f.s1}</h4><div class="fd-grid">
       ${field("fdTitleIn", f.title, r.title, { full: true, ai: true })}
       ${field("fdSector", f.sector, sector, { ro: true })}${field("fdCity", f.city, r.city)}
@@ -1271,7 +1282,7 @@ async function submitFund() {
 function renderFundDone(q) {
   const f = T("fd"), x = q.fields || {};
   $("#fundBody").innerHTML = `
-    <div class="fd-ok"><div class="big">✓</div><h3 class="text-lg font-bold">${f.done}</h3>
+    <div class="fd-ok"><div class="big">${IC.check}</div><h3 class="text-lg font-bold">${f.done}</h3>
       <p class="text-sm text-muted mt-1">${f.ref}: <b class="text-ink font-mono" dir="ltr">${esc(q.ref)}</b> · ${f.date}: <b class="text-ink">${esc(fmtDate(q.submitted_at))}</b></p></div>
     <dl class="fd-sum">
       <dt>${f.title}</dt><dd dir="auto">${esc(x.title)}</dd><dt>${f.sector}</dt><dd>${esc(x.sector)}</dd>
@@ -1284,7 +1295,7 @@ function renderFundDone(q) {
       <dt>${f.impact}</dt><dd class="font-normal leading-6" dir="auto">${esc(x.impact)}</dd>
       <dt>${f.terms}</dt><dd>${f.accepted}</dd>
     </dl>
-    <div class="fd-note mt-5"><span>ℹ️</span><span>${f.demo}</span></div>
+    <div class="fd-note mt-5"><span>${IC.info}</span><span>${f.demo}</span></div>
     <div class="fd-act no-print"><span></span><div class="flex gap-2"><button type="button" class="btn" data-close>${f.close}</button>
       <button type="button" class="btn btn-primary" data-fund-print>${f.print}</button></div></div>`;
 }
@@ -1316,7 +1327,7 @@ async function whatIf(opts = {}) {
   if (budget > 0) body.budget = budget;
   if (opts.pins) body.pins = PINS;
   const r = await api(`/api/sessions/${S.session_id}/what-if`, body, T("ld.wi"));
-  if (r) { render(r); $("#latency").textContent = `⚡ ${r._ms} ms`; }
+  if (r) { render(r); $("#latency").textContent = `${r._ms} ms`; }
   else if (opts.pins && S) { PINS = (S.pins || []).map((p) => ({ ...p })); renderPinHosts(); renderNeeds(S); }  // server refused: revert
 }
 function reset() {
@@ -1416,9 +1427,9 @@ if (SR) {
   const rec = new SR(); rec.lang = "ar-SA"; rec.interimResults = false;
   const mic = $("#mic"); mic.classList.remove("hidden");
   let on = false;
-  mic.onclick = () => { if (on) return rec.stop(); try { rec.lang = LANG === "en" ? "en-US" : "ar-SA"; rec.start(); on = true; mic.textContent = "⏺️"; } catch {} };
+  mic.onclick = () => { if (on) return rec.stop(); try { rec.lang = LANG === "en" ? "en-US" : "ar-SA"; rec.start(); on = true; mic.innerHTML = IC.stop; } catch {} };
   rec.onresult = (e) => { $("#input").value = ($("#input").value + " " + e.results[0][0].transcript).trim(); };
-  rec.onend = () => { on = false; mic.textContent = "🎙️"; };
+  rec.onend = () => { on = false; mic.innerHTML = IC.mic; };
   rec.onerror = (e) => { if (e.error !== "aborted") showError(T("micFail")); };
 }
 

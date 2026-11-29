@@ -50,6 +50,25 @@ def _lang_rule(lang: str) -> str:
 CITIES = ["الرياض", "جدة", "الأحساء", "الدمام", "الخبر", "العلا", "أبها", "المدينة المنورة", "مكة", "الطائف", "تبوك"]
 
 
+# no emojis anywhere in the product: every system prompt asks for it, and LLM.structured() enforces it
+NO_EMOJI = ("\n\nNEVER use emojis, emoticons, pictographs or decorative symbols (check marks, pins, stars, coloured "
+            "shapes) in any text field, in any language. Use plain words and punctuation only.")
+# pictographs, dingbats, misc symbols/technical, stars, keycap/emoji selectors (plain arrows are kept)
+_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF\u2139\u20E3\uFE0F]\u200D?")
+
+
+def strip_emoji(value):
+    """Remove emojis from every string inside a str / list / dict, tidying the space they leave behind."""
+    if isinstance(value, dict):
+        return {k: strip_emoji(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [strip_emoji(v) for v in value]
+    if not isinstance(value, str) or not _EMOJI.search(value):
+        return value
+    out = re.sub(r"[ \t]{2,}", " ", _EMOJI.sub("", value))
+    return re.sub(r" +(?=[.,!?:;،؟])", "", out).strip()
+
+
 # ---------------------------------------------------------------- LLM client
 class LLMError(RuntimeError):
     pass
@@ -120,7 +139,8 @@ class LLM:
         for _ in range(2):
             txt = self._call(msgs, self.fast_model if fast else self.model)
             try:
-                return schema.model_validate_json(_strip_fences(txt))
+                out = schema.model_validate_json(_strip_fences(txt))
+                return schema.model_validate(strip_emoji(out.model_dump()))
             except ValidationError as e:
                 err = e
                 msgs += [{"role": "assistant", "content": txt},
@@ -183,7 +203,7 @@ scale) are worth asking. Acknowledge the hybrid nature in a few words when relev
 الأزياء والتراث!"), then ask about that single field only; never ask two separate things. Give 2-4 short
 quick_replies that answer the field directly (include "ما أدري" / "I don't know" when sensible), in the same
 language as the question. When `lang` is "ar": no English. When `lang` is "en": no Arabic. No lists, no repeated
-greetings."""
+greetings.""" + NO_EMOJI
 
 
 def is_unsure(text: str) -> bool:
@@ -307,12 +327,12 @@ def _merge(card: ProjectCard, ex: Extracted):
 
 # ---------------------------------------------------------------- 1b. final intake step: work style / vibe
 STYLE_FIELD = "style"
-STYLE_QUESTION = ("سؤال أخير 🎨 كيف تبي طابع العمل حقك؟ مثلاً: تراثي أصيل، عصري بلمسة تراثية، فخم، أو شبابي — "
+STYLE_QUESTION = ("سؤال أخير: كيف تبي طابع العمل حقك؟ مثلاً: تراثي أصيل، عصري بلمسة تراثية، فخم، أو شبابي — "
                   "اختر من الأزرار أو اكتب الطابع اللي في بالك.")
 NO_STYLE, SUGGEST_STYLE = "ما فيه طابع معين", "اقترح لي طابع مناسب"
 STYLE_REPLIES = ["تراثي أصيل", "عصري بلمسة تراثية", "فخم", "شبابي", NO_STYLE, "ما أدري", SUGGEST_STYLE]
 NO_STYLE_VALUE = "بدون طابع محدد"
-STYLE_QUESTION_EN = ("One last question 🎨 What style do you want for the work? e.g. authentic heritage, modern with a "
+STYLE_QUESTION_EN = ("One last question: what style do you want for the work? e.g. authentic heritage, modern with a "
                      "heritage touch, luxurious or youthful — pick a button or type the style you have in mind.")
 NO_STYLE_EN, SUGGEST_STYLE_EN = "No specific style", "Suggest a style for me"
 STYLE_REPLIES_EN = ["Authentic heritage", "Modern with a heritage touch", "Luxurious", "Youthful", NO_STYLE_EN,
@@ -333,7 +353,7 @@ creative direction for their Saudi cultural project. From the idea, sector(s), c
 style: `style` is a short Arabic label (2-6 words, e.g. "عصري بلمسة تراثية", "وثائقي سينمائي هادئ"), `rationale` is
 1-2 warm Saudi-Arabic sentences explaining the direction concretely (palette, materials, mood, references to the
 project itself). Never invent people or facts. If `lang` is "en", write both `style` and `rationale` in English
-only (no Arabic)."""
+only (no Arabic).""" + NO_EMOJI
 
 _STYLE_FALLBACK = {
     "film": ("وثائقي سينمائي هادئ بإضاءة طبيعية",
@@ -385,10 +405,10 @@ def _style_turn(llm, st, message: str):
         _set(card, "style", sug.style.strip(), "assumed")
         if lang_of(st) == "en":
             lead = "I suggested the style" if not is_unsure(t) else "No worries! I suggested the style"
-            st.style_rationale = f"{lead} “{sug.style.strip()}” 🎨 {sug.rationale.strip()}".strip()
+            st.style_rationale = f"{lead} “{sug.style.strip()}”. {sug.rationale.strip()}".strip()
         else:
             lead = "اقترحت لك طابع" if not is_unsure(t) else "ولا يهمك! اقترحت لك طابع"
-            st.style_rationale = f"{lead} «{sug.style.strip()}» 🎨 {sug.rationale.strip()}".strip()
+            st.style_rationale = f"{lead} «{sug.style.strip()}». {sug.rationale.strip()}".strip()
     else:  # an English style chip maps back onto its canonical Arabic label (rendered per language)
         canon = AR.get(low)
         _set(card, "style", (canon if canon in STYLE_REPLIES else t)[:120], "known")
@@ -425,16 +445,16 @@ FIT_GO, FIT_REVISE = "نكمل كذا", "أعدّل الفكرة"
 FIT_GO_EN, FIT_REVISE_EN = "Continue as is", "Revise the idea"
 FIT_QUESTION = "تبي تعدّل الفكرة عشان تقرب من مجالات الصندوق، ولا نكمل عليها كذا؟"
 FIT_QUESTION_EN = "Would you like to revise the idea to bring it closer to the fund's sectors, or continue with it as is?"
-REVISE_QUESTION = "تمام، اكتب لي فكرتك بعد التعديل 👇"
-REVISE_QUESTION_EN = "Sure — type your revised idea below 👇"
+REVISE_QUESTION = "تمام، اكتب لي فكرتك بعد التعديل."
+REVISE_QUESTION_EN = "Sure — type your revised idea below."
 FUNDING_REQ, FUNDING_NO = "طلب تمويل", "لا أحتاج تمويل"
 FUNDING_REQ_EN, FUNDING_NO_EN = "Request funding", "No funding needed"
-FUNDING_QUESTION = "تمام 👍 هل تبي تقدّم طلب تمويل من الصندوق الثقافي لهالمشروع، ولا التمويل متوفر عندك؟"
-FUNDING_QUESTION_EN = ("Great 👍 Do you want to apply to the Cultural Development Fund for funding for this project, "
+FUNDING_QUESTION = "تمام. هل تبي تقدّم طلب تمويل من الصندوق الثقافي لهالمشروع، ولا التمويل متوفر عندك؟"
+FUNDING_QUESTION_EN = ("Great. Do you want to apply to the Cultural Development Fund for funding for this project, "
                        "or do you already have the funding?")
-FUNDING_ACK = {"requested": "ممتاز، سجّلت إن مشروعك بيحتاج طلب تمويل من الصندوق 📝 بعد ما نبني الفريق أقدر أساعدك تجهز ملف الطلب.",
+FUNDING_ACK = {"requested": "ممتاز، سجّلت إن مشروعك بيحتاج طلب تمويل من الصندوق. بعد ما نبني الفريق أقدر أساعدك تجهز ملف الطلب.",
                "not_needed": "تمام، سجّلت إن التمويل متوفر عندك."}
-FUNDING_ACK_EN = {"requested": "Great, I've noted that your project will need a funding request from the fund 📝 Once the "
+FUNDING_ACK_EN = {"requested": "Great, I've noted that your project will need a funding request from the fund. Once the "
                                "team is built I can help you prepare the application.",
                   "not_needed": "Got it, I've noted that you already have the funding."}
 CDF_SECTORS = ["الأفلام", "الأزياء", "التراث", "المتاحف", "المسرح والفنون الأدائية", "الموسيقى", "الفنون البصرية",
@@ -474,7 +494,7 @@ The fund's cultural sectors: """ + "، ".join(CDF_SECTORS) + """.
 `message`: 1-2 short, warm sentences: your preliminary read and why; for partial/unfit, one concrete suggestion that
 would bring it closer to the fund. Say it is a preliminary read, not the fund's decision. Never promise funding.
 No lists. When `lang` is "ar", write `message` in Saudi Arabic with no English; when `lang` is "en", write it in
-English only."""
+English only.""" + NO_EMOJI
 
 
 def intake_prompt(field: str, lang: str) -> tuple[str, list[str]]:
@@ -493,8 +513,8 @@ def _fit_fallback(idea: str, lang: str) -> FitOut:
     if sec:
         name = {"film": "الأفلام", "fashion": "الأزياء", "heritage": "التراث"}[sec]
         msg = (f"My preliminary read: your idea falls under the {CDF_SECTORS_EN[name]} sector, one of the sectors the "
-               "Cultural Development Fund supports 👌") if en else \
-            f"قراءتي المبدئية: فكرتك تندرج تحت قطاع {name}، وهو من القطاعات اللي يدعمها الصندوق الثقافي 👌"
+               "Cultural Development Fund supports.") if en else \
+            f"قراءتي المبدئية: فكرتك تندرج تحت قطاع {name}، وهو من القطاعات اللي يدعمها الصندوق الثقافي."
         return FitOut(verdict="fit", cdf_sector=name, message=msg)
     low = idea.lower()
     other = next((n for n, ws in _CULTURE_KW.items() if any(w in low for w in ws)), None)
@@ -552,11 +572,11 @@ def budget_question(est: dict, lang: str = "ar") -> tuple[str, list[str]]:
     if lang == "en":
         q = (f"Based on your idea and the kind of team it needs (about {est['roles']} core roles), I expect the team to "
              f"cost between SAR {est['low']:,} and SAR {est['high']:,}; with a margin for operations and contingency I "
-             f"suggest a budget of about SAR {est['recommended']:,} 💡 What budget do you have in mind?")
+             f"suggest a budget of about SAR {est['recommended']:,}. What budget do you have in mind?")
         return q, [f"Use the suggestion (SAR {est['recommended']:,})", "Under 50k", "Around 100k", "150k or more"]
     q = (f"حسب فكرتك ونوع الفريق اللي يحتاجه (حوالي {est['roles']} أدوار أساسية)، أتوقع تكلفة الفريق بين "
          f"{est['low']:,} و {est['high']:,} ريال، ومع هامش للتشغيل والطوارئ أقترح ميزانية حوالي "
-         f"{est['recommended']:,} ريال 💡 كم الميزانية اللي في بالك؟")
+         f"{est['recommended']:,} ريال. كم الميزانية اللي في بالك؟")
     return q, [f"أعتمد المقترح ({est['recommended']:,} ريال)", "أقل من 50 ألف", "حوالي 100 ألف", "150 ألف أو أكثر"]
 
 
@@ -737,7 +757,7 @@ cultural project, on behalf of the entrepreneur, from their idea and project car
 Saudi Arabic (or English when `lang` is "en"). `title`: a short, specific project title (3-8 words). `summary`:
 2-3 sentences on what will be produced, where, and for whom. `objectives`: 2-4 concrete objectives (one short
 sentence each). `impact`: 1-2 sentences on the expected cultural and community impact. Use only facts from the
-input; never invent numbers, partners, awards or audiences."""
+input; never invent numbers, partners, awards or audiences.""" + NO_EMOJI
 
 FUNDING_DOCS = [
     ("entity", "وثيقة سارية تثبت الكيان: سجل تجاري أو وثيقة عمل حر أو ترخيص مهني",
@@ -830,7 +850,7 @@ Hybrid projects: if `secondary_playbooks` is non-empty, the project also draws o
 show rooted in heritage). You MAY add at most 2 roles copied EXACTLY from a secondary playbook's typical_roles
 when the main playbook doesn't already cover that expertise; set `sector` to that playbook's sector for them and
 use a main-playbook phase. Leave `sector` null for main-playbook roles. Give `role_en`, the English name of
-each role."""
+each role.""" + NO_EMOJI
 
 
 def _canon_role(role: str, typical: list[str]) -> str | None:
@@ -1046,7 +1066,7 @@ explaining why they fit their role. Use ONLY the facts given: their past_works (
 the facts. Key `explanations` by need_id. If a member has `out_of_scope` (not null), end their explanation with one
 short, friendly sentence saying their fee includes a small extra (the given surcharge) because the work is outside
 their usual scope, e.g. "وأُضيفت إضافة بسيطة على الأتعاب لكونه خارج نطاق عمله المعتاد". If `need_brief_intro` is
-true, also write `brief_intro`: 2-3 sentences in Arabic summarising the project for a message to the team (no names)."""
+true, also write `brief_intro`: 2-3 sentences in Arabic summarising the project for a message to the team (no names).""" + NO_EMOJI
 
 EXPLAINER_SYS_EN = """You are the Explainer for Wasl. For each member write 1-2 concise sentences in plain ENGLISH
 explaining why they fit their role. Use ONLY the facts given: their past_works (quote work titles exactly as given,
@@ -1055,7 +1075,7 @@ any person or work not present in the facts. Key `explanations` by need_id. If a
 null), end their explanation with one short, friendly sentence saying their fee includes a small extra (the given
 surcharge) because the work is outside their usual scope, e.g. "A small extra was added to the fee because this is
 outside their usual work scope." If `need_brief_intro` is true, also write `brief_intro`: 2-3 sentences in English
-summarising the project for a message to the team (no names). English only — no Arabic words or script."""
+summarising the project for a message to the team (no names). English only — no Arabic words or script.""" + NO_EMOJI
 
 OOS_MARK = "خارج نطاق عمله المعتاد"
 OOS_MARK_EN = "outside their usual work scope"
@@ -1153,7 +1173,7 @@ changes to budget, schedule, remote work, swapping or pinning a member, tell the
 (شريط «ماذا لو؟» للميزانية/الجدول/العمل عن بُعد، زر «محاكاة رفض العضو» للتبديل بالبديل، «اقترح عضواً» للتثبيت).
 Give 0-3 short follow-up quick_replies the user might tap next (Arabic).
 If `lang` is "en": answer and quick_replies in clear English ONLY (no Arabic words or script), refer to the controls
-as the "What if?" bar, the "Simulate decline" button and "Suggest a member", and use member names exactly as given."""
+as the "What if?" bar, the "Simulate decline" button and "Suggest a member", and use member names exactly as given.""" + NO_EMOJI
 
 
 def _fallback_advice_en(ctx: dict, question: str) -> AdvisorOut:
