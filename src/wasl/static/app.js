@@ -12,7 +12,7 @@ const I18N = {
     title: "وصل — الصندوق الثقافي", langBtn: "English", arrow: "←", sarUnit: "ريال",
     welcome: "أهلاً بك في وصل! 👋 وش المشروع الثقافي اللي تبي تسويه؟ اشرح لي فكرتك بكلامك العادي، وأنا أساعدك نكمّل التفاصيل ونبني لك الفريق المناسب.",
     starters: ["فيلم وثائقي قصير", "عرض أزياء تراثي", "معرض أو جناح تراثي"],
-    intakeDone: "تمام! جمعت الصورة الكاملة 👌 راجع شجرة الاحتياجات تحت، وعدّل أو استبعد اللي ما تحتاجه، واقترح عضو لو تبي، ثم اضغط «ابنِ الفريق الآن».",
+    intakeDone: "تمام! جمعت الصورة الكاملة 👌 راجع شجرة الاحتياجات تحت، وعدّل أو استبعد اللي ما تحتاجه، واقترح عضو لو تبي، ثم اضغط «ابنِ الفريق الآن» أسفل الشجرة.",
     intakeOver: "راجع شجرة الاحتياجات واضغط «ابنِ الفريق الآن» — بعدها تقدر تكمل المحادثة معي كمستشار لمشروعك.",
     adv: { ready: "فريقك جاهز 🎉 المحادثة ما تقفل: اسألني عن تسلسل العمل بين الفريق، توزيع الميزانية، التصاريح، أو أي تعديل تفكر فيه.",
            readyInf: "ما اكتمل الفريق بالشروط الحالية، بس المحادثة مفتوحة: اسألني وش أفضل تنازل أو كيف نعدّل الخطة.",
@@ -25,7 +25,7 @@ const I18N = {
     noServer: "تعذر الاتصال بالخادم. تأكد أنه شغال.", errCode: "خطأ {n}",
     ld: { start: "أقرأ فكرتك وأحلل المشروع…", msg: "أفهم ردّك…", build: "أبحث في قاعدة الممارسين وأبني أفضل فريق… (قد يأخذ لحظات)",
           wi: "أعيد الحساب…", conc: "أطبّق التنازل وأعيد البناء…", reject: "العضو اعتذر… أبدّله بالبديل",
-          card: "أحدّث التواريخ وأعيد حساب الجدول والفريق والمواعيد الحرجة…" },
+          card: "أحدّث التواريخ وأعيد حساب الجدول والفريق والمواعيد الحرجة…", lang: "أحوّل المشروع للعربية…" },
     health: { ok: "● النظام جاهز", cold: "● النماذج غير محمّلة", nollm: " · بدون LLM", down: "● الخادم غير متصل", checking: "… جارِ الفحص" },
     FIELDS: { sector: "المجال", fund_fit: "الملاءمة للصندوق", stage: "المرحلة", budget: "الميزانية", funding: "التمويل", city: "المدينة", start_date: "تاريخ البدء", deadline: "التسليم",
               show_date: "تاريخ يوم العرض الرسمي", style: "طابع العمل" },
@@ -47,7 +47,7 @@ const I18N = {
     SCORE: { specialty: "التخصص", past_work_similarity: "تشابه الأعمال", location: "الموقع", budget: "الميزانية", availability: "التوفر" },
     PILL: { known: "✓ معروف", assumed: "~ مفترض", missing: "؟ ناقص" },
     TYPE: { individual: "فرد", company: "شركة" },
-    none: "لا يوجد", noEvents: "لا يوجد بعد",
+    none: "لا يوجد", noEvents: "لا يوجد بعد", tipsLead: "اقتراح إضافي (خارج أدوار الدليل):",
     build: "ابنِ الفريق الآن ←", rebuild: "↻ أعد بناء الفريق",
     tree: { root: "المشروع", core: "أدوار أساسية", important: "أدوار مهمة", optional: "أدوار مكملة",
             coreEn: "Core / Mandatory", importantEn: "Important", optionalEn: "Optional",
@@ -56,9 +56,9 @@ const I18N = {
             lvl: { core: "أساسي", important: "مهم", optional: "مكمّل" }, nNeeds: "{n} احتياجات", budget: "الميزانية",
             needs: "الاحتياجات", due: "التسليم", period: "الفترة", level: "المستوى", source: "المصدر", place: "العمل عن بُعد",
             yes: "ممكن", no: "حضوري", back: "رجوع للشجرة", restore: "أعد الدور", dropped: "مستبعد",
-            hint: "اسحب للتدوير · Ctrl + عجلة الماوس للتكبير · اضغط المربع الغامق لطيّ فرعه · اضغط الدور لتكبيره",
-            zin: "تكبير", zout: "تصغير", zreset: "إعادة الضبط",
-            aria: "شجرة الاحتياجات ثلاثية الأبعاد. اسحب للتدوير، Ctrl مع عجلة الماوس للتكبير، Shift مع السحب للتحريك، نقر مزدوج لإعادة الضبط. الأسهم للتدوير وصفر لإعادة الضبط." },
+            hint: "اضغط أي مرحلة أو دور للتكبير عليه · اسحب للتحريك · Ctrl + عجلة الماوس للتكبير",
+            zin: "تكبير", zout: "تصغير", zreset: "عرض الشجرة كاملة", full: "الشجرة كاملة",
+            aria: "شجرة الاحتياجات. اضغط مرحلة أو دوراً للتكبير عليه، Escape أو صفر للعودة للشجرة كاملة، الأسهم للتحريك، + و − للتكبير والتصغير." },
     card: { fit: "ملاءمة", rising: "🌟 موهبة صاعدة", collab: "🤝 عمل مشترك", licensed: "✓ مرخص", backup: "البديل:",
             reject: "محاكاة رفض العضو", pinned: "📌 مقترح منك", external: "من خارج القاعدة",
             oos: "↔ خارج نطاقه المعتاد", oosBase: "الأتعاب الأساسية", oosFee: "إضافة",
@@ -84,14 +84,14 @@ const I18N = {
   },
   en: {
     title: "Wasl — Cultural Development Fund", langBtn: "العربية", arrow: "→", sarUnit: "SAR",
-    welcome: "Welcome to Wasl! 👋 What cultural project do you have in mind? Describe it in your own words and I'll fill in the details and build the right team. (Tip: the assistant understands Arabic best.)",
-    starters: [["Short documentary", "فيلم وثائقي قصير"], ["Heritage fashion show", "عرض أزياء تراثي"], ["Heritage pavilion", "معرض أو جناح تراثي"]],
-    intakeDone: "Great — I have the full picture 👌 Review the needs tree below, drop what you don't need, optionally suggest a member, then press “Build the team”.",
+    welcome: "Welcome to Wasl! 👋 What cultural project do you have in mind? Describe it in your own words and I'll fill in the details and build the right team.",
+    starters: ["Short documentary", "Heritage fashion show", "Heritage exhibition or pavilion"],
+    intakeDone: "Great — I have the full picture 👌 Review the needs tree below, drop what you don't need, optionally suggest a member, then press “Build the team” under the tree.",
     intakeOver: "Review the needs tree and press “Build the team” — after that you can keep chatting with me as your project advisor.",
     adv: { ready: "Your team is ready 🎉 The chat stays open: ask me about the workflow between members, how to use the remaining budget, permits, or any change you're considering.",
            readyInf: "No team fits the current constraints yet, but the chat stays open: ask me which concession makes most sense or how to adjust the plan.",
            ld: "Reviewing your project…",
-           starters: [["Workflow between members?", "وش تسلسل العمل بين الفريق؟"], ["How to use the remaining budget?", "كيف أوزع الميزانية المتبقية؟"], ["Which permits do I need?", "وش التصاريح المطلوبة؟"]] },
+           starters: ["What's the workflow between members?", "How should I use the remaining budget?", "Which permits do I need?"] },
     ct: { kicker: "CONTACT DETAILS", person: "Direct contact", company: "Company / affiliation", phone: "Mobile", tel: "Phone", email: "Email",
           web: "Website", call: "Call", mail: "Email", visit: "Visit", portfolio: "View portfolio →", open: "📇 Contact details",
           none: "No contact details: this member was suggested from outside the Wasl database.", self: "This is a company — its details are below.",
@@ -99,7 +99,7 @@ const I18N = {
     noServer: "Can't reach the server. Make sure it is running.", errCode: "Error {n}",
     ld: { start: "Reading your idea and analysing the project…", msg: "Understanding your reply…", build: "Searching practitioners and building the best team… (may take a moment)",
           wi: "Recalculating…", conc: "Applying the concession and rebuilding…", reject: "Member declined… swapping in the backup",
-          card: "Updating dates and recalculating schedule, team and critical deadlines…" },
+          card: "Updating dates and recalculating schedule, team and critical deadlines…", lang: "Switching the project to English…" },
     health: { ok: "● System ready", cold: "● Models not loaded", nollm: " · no LLM", down: "● Server offline", checking: "… checking" },
     FIELDS: { sector: "Sector", fund_fit: "Fund fit", stage: "Stage", budget: "Budget", funding: "Funding", city: "City", start_date: "Start date", deadline: "Deadline",
               show_date: "Official show / launch date", style: "Work style" },
@@ -121,7 +121,7 @@ const I18N = {
     SCORE: { specialty: "Specialty", past_work_similarity: "Past-work fit", location: "Location", budget: "Budget", availability: "Availability" },
     PILL: { known: "✓ Known", assumed: "~ Assumed", missing: "? Missing" },
     TYPE: { individual: "Individual", company: "Company" },
-    none: "None", noEvents: "Nothing yet",
+    none: "None", noEvents: "Nothing yet", tipsLead: "Extra suggestion (outside the playbook roles):",
     build: "Build the team →", rebuild: "↻ Rebuild the team",
     tree: { root: "PROJECT", core: "Core roles", important: "Important roles", optional: "Optional roles",
             coreEn: "أدوار أساسية", importantEn: "أدوار مهمة", optionalEn: "أدوار مكملة",
@@ -130,9 +130,9 @@ const I18N = {
             lvl: { core: "Core", important: "Important", optional: "Optional" }, nNeeds: "{n} needs", budget: "Budget",
             needs: "Needs", due: "Delivery", period: "Period", level: "Level", source: "Source", place: "Remote work",
             yes: "Possible", no: "On-site", back: "Back to tree", restore: "Restore role", dropped: "Dropped",
-            hint: "Drag to rotate · Ctrl + wheel to zoom · Tap a dark box to fold its branch · Tap a role to zoom in",
-            zin: "Zoom in", zout: "Zoom out", zreset: "Reset view",
-            aria: "3D needs tree. Drag to rotate, Ctrl + wheel to zoom, Shift + drag to pan, double-click to reset. Arrow keys rotate, 0 resets." },
+            hint: "Click any phase or role to zoom in · Drag to pan · Ctrl + wheel to zoom",
+            zin: "Zoom in", zout: "Zoom out", zreset: "Show the full tree", full: "Full tree",
+            aria: "Needs tree. Click a phase or a role to zoom in on it; Escape or 0 returns to the full tree; arrow keys pan; + and − zoom." },
     card: { fit: "Fit", rising: "🌟 Rising talent", collab: "🤝 Worked together", licensed: "✓ Licensed", backup: "Backup:",
             reject: "Simulate decline", pinned: "📌 Your pick", external: "External",
             oos: "↔ Outside usual scope", oosBase: "Base fee", oosFee: "Extra",
@@ -169,7 +169,7 @@ const I18N = {
     "hero.sub": "Describe your project in plain words; Wasl identifies its needs and assembles the best-fit team within your budget and timeline.",
     "demo.film": "Documentary in Al-Ahsa", "demo.fashion": "Fashion show in Riyadh", "demo.heritage": "Heritage pavilion in AlUla", "demo.tight": "Tight-budget scenario",
     "s1.step": "STEP 1", "s1.title": "Describe the project", "btn.send": "Send",
-    "ph.input": "Type your idea or answer here… (Arabic works best)",
+    "ph.input": "Type your idea or answer here…",
     "s2.step": "STEP 2", "s2.title": "Review the needs", "s2.sub": "Needs tree by project phase",
     "wi.title": "What if?", "wi.budget": "Budget", "wi.sar": "SAR", "wi.shift": "Shift schedule", "wi.days": "days", "wi.remote": "Remote work",
     "wi.apply": "Apply", "wi.pin": "📌 Suggest a member", "rp.open": "View & export final report", "rp.bar": "Final report", "rp.print": "Print / Save PDF",
@@ -264,10 +264,21 @@ function applyStatic() {
   lt.textContent = T("langBtn"); lt.lang = LANG === "ar" ? "en" : "ar"; lt.dir = LANG === "ar" ? "ltr" : "rtl";
   $("#copy").textContent = T("copy");
 }
-function setLang(l) {
+async function setLang(l) {
   LANG = l; try { localStorage.setItem("wasl.lang", l); } catch {}
   applyStatic(); renderHealth();
-  if (S) renderView(S); else reset();
+  if (S) {  // tell the backend at once: questions, chips, team, explanations, brief and report switch language
+    renderView(S);
+    const r = await api(`/api/sessions/${S.session_id}/lang`, { lang: l }, T("ld.lang"));
+    if (r && LANG === l) {
+      S = r;
+      if (r.status === "clarifying") { if (r.question) bubble("bot", esc(r.question)); chips(r.quick_replies); }
+      else if (r.status === "built" || r.status === "infeasible") chips(T("adv.starters"));
+      else chips([]);
+      renderView(r);
+    }
+  } else reset();
+  await loadPrs();
   renderPinHosts();
   if (!$("#reportModal").hidden) renderReport();
   if (!$("#pfModal").hidden && PF_OPEN) openPortfolio(PF_OPEN);
@@ -281,6 +292,12 @@ const DEMOS = {
   fashion: "عرض أزياء في الرياض لمجموعة مستوحاة من التراث السعودي، الميزانية 150 ألف ريال من 2027-02-01 إلى 2027-04-20",
   heritage: "جناح معرض تراثي في العلا يعرض قطع أثرية بلوحات ثنائية اللغة، الميزانية 100 ألف ريال من 2027-02-15 إلى 2027-04-25",
   tight: "جناح معرض تراثي في العلا بميزانية 40 ألف ريال من 2027-02-15 إلى 2027-04-25",
+};
+const DEMOS_EN = {
+  film: "I want to make a short documentary about handicrafts in Al-Ahsa with a budget of 120k SAR",
+  fashion: "A fashion show in Riyadh for a collection inspired by Saudi heritage, budget 150k SAR from 2027-02-01 to 2027-04-20",
+  heritage: "A heritage exhibition pavilion in AlUla showing artefacts with bilingual panels, budget 100k SAR from 2027-02-15 to 2027-04-25",
+  tight: "A heritage exhibition pavilion in AlUla with a budget of 40k SAR from 2027-02-15 to 2027-04-25",
 };
 let S = null;        // last session view
 let busy = false;
@@ -297,6 +314,8 @@ async function api(path, body, label) {
   busy = true; setLoading(label);
   const t0 = performance.now();
   try {
+    if (body && typeof body === "object" && !Array.isArray(body) && body.lang === undefined) body = { ...body, lang: LANG };
+    if (body !== undefined && /\/reject\//.test(path)) path += (path.includes("?") ? "&" : "?") + "lang=" + LANG;
     const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : T("errCode", { n: r.status }));
@@ -308,9 +327,11 @@ async function api(path, body, label) {
     return null;
   } finally { busy = false; setLoading(null); }
 }
+let PRS_LANG = null;  // language the practitioner cache was loaded in
 async function loadPrs() {
-  if (Object.keys(PRS).length) return PRS;
-  try { PRS = Object.fromEntries((await (await fetch("/api/practitioners")).json()).map((p) => [p.id, p])); } catch {}
+  if (Object.keys(PRS).length && PRS_LANG === LANG) return PRS;
+  try { const want = LANG; const list = await (await fetch(`/api/practitioners?lang=${want}`)).json();
+    if (want === LANG) { PRS = Object.fromEntries(list.map((p) => [p.id, p])); PRS_LANG = want; } } catch {}
   return PRS;
 }
 function showError(m) { $("#errorText").textContent = "⚠️ " + m; $("#error").classList.remove("hidden"); }
@@ -328,9 +349,8 @@ function bubble(who, html, id) {
   d.innerHTML = `<div class="max-w-[85%] px-3.5 py-2.5 text-sm leading-7 ${who === "me" ? "bg-ink text-white" : "bg-canvas border border-line"}">${html}</div>`;
   $("#chat").appendChild(d); $("#chat").scrollTop = 1e9;
 }
-function chips(list) {  // items: "text" or [label, value]
-  $("#chips").innerHTML = (list || []).map((q) => { const [l, v] = Array.isArray(q) ? q : [q, q];
-    return `<button class="chip" data-q="${esc(v)}">${esc(l)}</button>`; }).join("");
+function chips(list) {  // quick replies are shown and sent exactly as given, in the active UI language
+  $("#chips").innerHTML = (list || []).map((q) => `<button class="chip" data-q="${esc(q)}" dir="auto">${esc(q)}</button>`).join("");
 }
 async function send(text) {
   text = text.trim();
@@ -430,9 +450,11 @@ function renderDeadlines(list) {
 // ---------------------------------------------------------------- 1) needs tree
 const level = (imp) => (imp >= 0.85 ? "core" : imp >= 0.6 ? "important" : "optional");
 const pinName = (p) => (p.practitioner_id ? PRS[p.practitioner_id]?.name || p.practitioner_id : p.name);
-// 3D tree (design from tree.html): root = project, one dark box per phase (sorted by date), one arch card per need.
-// State survives re-renders: camera, folded branches and dropped needs (mirrored into hidden .drop inputs for buildTeam).
-const NT = { camera: null, saved: null, closed: {}, rootClosed: false, dropped: new Set(), active: null, layout: null };
+// 2D needs tree: root = project, one dark box per phase (sorted by date), one arch card per need. Flat SVG/HTML on a
+// transparent stage that blends into the page. Click a phase to zoom onto its branch, click a role to zoom onto it
+// (details panel opens), click the project / "show full tree" / Escape to zoom back out. Drag pans, Ctrl+wheel zooms.
+// State survives re-renders: current focus and dropped needs (mirrored into hidden .drop inputs for buildTeam).
+const NT = { focus: null, dropped: new Set(), layout: null, resize: null };
 const NT_COL = 270, NT_GAP = 60, NT_ROLE_Y = 360, NT_STEP = 100;
 const NT_ARCH = "M0 84V36C0 15 72 20 125 0C178 20 250 15 250 36V84Z";
 const ntClamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -456,23 +478,23 @@ function renderNeeds(r) {
   const total = n * NT_COL + (n - 1) * NT_GAP, W = Math.max(total + 80, 460);
   const H = NT_ROLE_Y + Math.max(1, ...phases.map((g) => g.needs.length)) * NT_STEP, mid = W / 2, start = (W - total) / 2;
   NT.layout = { W, H, rtl, phases };
-  let nodes = "", edges = `<g class="nt-stage"><path class="nt-edge" d="M${mid} 180 V210"/><circle class="nt-joint" cx="${mid}" cy="210" r="5"/></g>`;
+  let nodes = "", edges = `<path class="nt-edge" d="M${mid} 180 V210"/><circle class="nt-joint" cx="${mid}" cy="210" r="5"/>`;
   phases.forEach((g, gi) => {
     const x = rtl ? W - start - NT_COL - gi * (NT_COL + NT_GAP) : start + gi * (NT_COL + NT_GAP);
     const cx = x + NT_COL / 2, side = rtl ? x + NT_COL + 5 : x - 5, s = rtl ? 1 : -1, cardEdge = rtl ? x + 260 : x + 10;
     const lastY = NT_ROLE_Y + (g.needs.length - 1) * NT_STEP;
     const dates = g.start ? `${fmtDate(g.start)}${g.end && g.end !== g.start ? ` ${T("arrow")} ${fmtDate(g.end)}` : ""}` : "";
-    edges += `<g class="nt-stage"><path class="nt-edge" d="M${mid} 210 H${cx} V245"/></g><g class="nt-branch" data-g="${gi}">
+    edges += `<path class="nt-edge" d="M${mid} 210 H${cx} V245"/><g class="nt-branch" data-g="${gi}">
       <path class="nt-edge" d="M${cx} 323 V337 Q${cx} 344 ${cx + 8 * s} 344 H${side - 8 * s} Q${side} 344 ${side} 352 V${lastY + 58}"/>`;
-    nodes += `<section class="nt-node nt-group" data-g="${gi}" role="button" tabindex="0" aria-expanded="true" style="left:${x}px">
-      <h3>${esc(tm("PHASES", g.phase) || "—")}</h3><small>${dates ? `<bdi>${dates}</bdi> · ` : ""}${T("tree.nNeeds", { n: num(g.needs.length) })}</small><span class="nt-toggle">−</span></section>`;
+    nodes += `<section class="nt-node nt-group" data-g="${gi}" role="button" tabindex="0" style="left:${x}px" aria-label="${esc(tm("PHASES", g.phase) || "—")}">
+      <h3>${esc(tm("PHASES", g.phase) || "—")}</h3><small>${dates ? `<bdi>${dates}</bdi> · ` : ""}${T("tree.nNeeds", { n: num(g.needs.length) })}</small><span class="nt-toggle" aria-hidden="true">⌕</span></section>`;
     g.needs.forEach((nd, i) => {
       const y = NT_ROLE_Y + i * NT_STEP, lv = level(nd.importance), pin = PINS.find((p) => p.need_id === nd.id);
       nodes += `<section class="nt-node nt-role lvl-${lv}${nd.mentioned ? "" : " suggested"}${NT.dropped.has(nd.id) ? " dropped" : ""}" data-g="${gi}" data-need="${esc(nd.id)}"
-          role="button" tabindex="0" style="left:${x + 10}px;top:${y}px;transition-delay:${i * 45}ms" aria-label="${esc(nd.role)}">
+          role="button" tabindex="0" style="left:${x + 10}px;top:${y}px" aria-label="${esc(nd.role)}">
         <svg class="nt-shape" viewBox="0 0 250 84" aria-hidden="true"><path d="${NT_ARCH}"/></svg>
         ${nd.mentioned ? "" : `<span class="nt-badge">${T("tree.inferred")}</span>`}${pin ? `<span class="nt-pin" title="${esc(pinName(pin))}">📌</span>` : ""}
-        <h4>${esc(nd.role)}</h4>
+        <h4 dir="auto">${esc(nd.role)}</h4>
         <div class="nt-details"><span>${T("tree.lvl." + lv)}</span><strong>${num(pct(nd.importance))}%</strong></div></section>`;
       edges += `<path class="nt-edge" d="M${side} ${y + 58} H${cardEdge}"/><circle class="nt-joint" cx="${side}" cy="${y + 58}" r="3"/>`;
     });
@@ -484,50 +506,67 @@ function renderNeeds(r) {
     <div class="nt-stage-box" tabindex="0" aria-label="${T("tree.aria")}">
       <div class="nt-tree" style="width:${W}px;height:${H}px">
         <svg class="nt-links" viewBox="0 0 ${W} ${H}" aria-hidden="true">${edges}</svg>
-        <section class="nt-node nt-root" role="button" tabindex="0" aria-expanded="true" style="left:${mid - 190}px"><span class="nt-toggle">−</span>
+        <section class="nt-node nt-root" role="button" tabindex="0" style="left:${mid - 190}px" aria-label="${T("tree.zreset")}">
           <small>${T("tree.root")}${c.city?.value ? " · " + esc(c.city.value) : ""}</small><h2>${esc(sectors)}</h2>
           <div class="nt-meta"><span>${T("tree.budget")}<b>${c.budget?.value ? sar(c.budget.value) : "—"}</b></span>
             <span>${T("tree.needs")}<b>${num(r.needs.length)}</b></span><span>${T("tree.due")}<b>${due ? fmtDate(due) : "—"}</b></span></div></section>
         ${nodes}
       </div>
       <aside class="nt-panel" aria-live="polite"></aside>
-      <div class="nt-ctl"><button type="button" data-ntz="in" aria-label="${T("tree.zin")}">+</button><button type="button" data-ntz="out" aria-label="${T("tree.zout")}">−</button><button type="button" data-ntz="reset" aria-label="${T("tree.zreset")}">⟲</button></div>
+      <div class="nt-ctl"><button type="button" data-ntz="in" aria-label="${T("tree.zin")}" title="${T("tree.zin")}">+</button><button type="button" data-ntz="out" aria-label="${T("tree.zout")}" title="${T("tree.zout")}">−</button><button type="button" data-ntz="reset" class="nt-reset" title="${T("tree.zreset")}">⤢ <span>${T("tree.full")}</span></button></div>
       <div class="nt-hint">${T("tree.hint")}</div>
     </div>
     <div hidden>${r.needs.map((nd) => `<input type="checkbox" class="drop" value="${esc(nd.id)}" ${NT.dropped.has(nd.id) ? "checked" : ""}>`).join("")}</div>`;
   ntWire(r);
-  const tips = (r.events || []).filter((e) => e.startsWith("اقتراح إضافي"));
-  $("#tips").innerHTML = tips.length ? "💡 " + tips.map(esc).join(" · ") : "";
+  const tips = r.tips || [];
+  $("#tips").innerHTML = tips.length ? `💡 ${T("tipsLead")} ` + tips.map(esc).join(" · ") : "";
 }
 function ntWire(r) {
   const box = $("#needs .nt-stage-box"), tree = box.querySelector(".nt-tree"), panel = box.querySelector(".nt-panel");
-  const { W, H, rtl, phases } = NT.layout, home = { rx: 12, ry: rtl ? -7 : 7, zoom: 1, px: 0, py: 0 };
-  const cam = NT.camera || (NT.camera = { ...home });
-  let fit = 1, flyT, press = null, previous = null, lastNode = false;
-  const points = new Map();
-  const draw = () => { tree.style.transform = `translate(calc(-50% + ${cam.px}px),calc(-50% + ${cam.py}px)) scale(${fit * cam.zoom}) rotateX(${cam.rx}deg) rotateY(${cam.ry}deg)`; };
-  const fly = () => { tree.classList.add("fly"); clearTimeout(flyT); flyT = setTimeout(() => tree.classList.remove("fly"), 800); };
-  const reset = () => { Object.assign(cam, home); draw(); };
-  const sync = () => {
-    const off = (el, v) => el.classList.toggle("off", v);
-    box.querySelectorAll(".nt-role,.nt-branch").forEach((e) => off(e, NT.rootClosed || !!NT.closed[phases[e.dataset.g].phase]));
-    box.querySelectorAll(".nt-group,.nt-stage").forEach((e) => off(e, NT.rootClosed));
-    box.querySelectorAll(".nt-group").forEach((e) => { const cl = !!NT.closed[phases[e.dataset.g].phase];
-      e.querySelector(".nt-toggle").textContent = cl ? "+" : "−"; e.setAttribute("aria-expanded", !cl); });
-    const root = box.querySelector(".nt-root"); root.querySelector(".nt-toggle").textContent = NT.rootClosed ? "+" : "−"; root.setAttribute("aria-expanded", !NT.rootClosed);
+  const { W, H, rtl, phases } = NT.layout;
+  const cam = { k: 1, x: 0, y: 0 };
+  let home = { k: 1, x: 0, y: 0 }, flyT, drag = null;
+  const draw = () => { tree.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`; box.classList.toggle("zoomed", !!NT.focus || Math.abs(cam.k - home.k) > 0.01 || Math.abs(cam.x - home.x) > 1); };
+  const fly = () => { tree.classList.add("fly"); clearTimeout(flyT); flyT = setTimeout(() => tree.classList.remove("fly"), 700); };
+  const fitHome = () => { const bw = box.clientWidth, bh = box.clientHeight, k = Math.min((bw - 32) / W, (bh - 56) / H, 1.15);
+    home = { k, x: (bw - W * k) / 2, y: Math.max(12, (bh - 44 - H * k) / 2) }; };
+  const rect = (el) => ({ x: parseFloat(el.style.left) || 0, y: parseFloat(el.style.top) || el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
+  const union = (els) => { const rs = els.map(rect), x = Math.min(...rs.map((q) => q.x)), y = Math.min(...rs.map((q) => q.y));
+    return { x, y, w: Math.max(...rs.map((q) => q.x + q.w)) - x, h: Math.max(...rs.map((q) => q.y + q.h)) - y }; };
+  // zoom so `b` (tree coords) fills the free area of the stage (minus the details panel when it is open)
+  const zoomTo = (b, withPanel) => {
+    const bw = box.clientWidth, bh = box.clientHeight, narrow = bw <= 760, pad = 28;
+    const pw = withPanel && !narrow ? 340 : 0, ph = withPanel && narrow ? bh * 0.5 : 0;
+    const aw = bw - pw - pad * 2, ah = bh - ph - pad * 2 - 40;
+    const k = ntClamp(Math.min(aw / b.w, ah / b.h), 0.35, withPanel ? 2.2 : 1.9);
+    const ax = (rtl ? pw : 0) + pad, ay = pad;  // the panel sits at the inline end: keep the target in the other part
+    Object.assign(cam, { k, x: ax + (aw - b.w * k) / 2 - b.x * k, y: ay + (ah - b.h * k) / 2 - b.y * k });
   };
-  const aim = (el) => {
-    const w = box.clientWidth, h = box.clientHeight, narrow = w <= 760;
-    const S = narrow ? Math.min((w - 40) / 250, 1.7) : ntClamp((w - 420) / 340, 1.3, 2.6);
-    const x = parseFloat(el.style.left) + 125, y = parseFloat(el.style.top) + 42;
-    Object.assign(cam, { rx: 0, ry: 0, zoom: S / fit, px: (narrow ? 0 : rtl ? 170 : -170) - S * (x - W / 2), py: (narrow ? -h * 0.3 : 0) - S * (y - H / 2) });
+  const setFocus = (f) => {
+    NT.focus = f;
+    tree.classList.toggle("focused", !!f);
+    box.querySelectorAll(".nt-node.active,.nt-branch.active").forEach((e) => e.classList.remove("active", "selected"));
+    panel.classList.remove("open");
+    if (!f) return;
+    if (f.type === "group") {
+      box.querySelectorAll(`.nt-group[data-g="${f.g}"],.nt-role[data-g="${f.g}"],.nt-branch[data-g="${f.g}"]`).forEach((e) => e.classList.add("active"));
+    } else {
+      const el = box.querySelector(`.nt-role[data-need="${CSS.escape(f.need)}"]`);
+      el?.classList.add("active", "selected"); if (el) { fill(el); panel.classList.add("open"); }
+    }
   };
-  const resize = () => { box.classList.toggle("nt-narrow", box.clientWidth <= 760); fit = Math.min(box.clientWidth / (W + 120), box.clientHeight / (H + 110), 1.2); const a = box.querySelector(".nt-role.active"); if (a) aim(a); draw(); };
+  const focusGroup = (g) => {
+    const els = [...box.querySelectorAll(`.nt-group[data-g="${g}"],.nt-role[data-g="${g}"]`)];
+    if (!els.length) return reset();
+    setFocus({ type: "group", g: String(g) }); fly(); zoomTo(union(els), false); draw();
+  };
+  const focusRole = (el) => { setFocus({ type: "role", need: el.dataset.need, g: el.dataset.g }); fly(); zoomTo(rect(el), true); draw(); };
+  const reset = () => { setFocus(null); fly(); Object.assign(cam, home); draw(); };
   const fill = (el) => {
     const g = phases[el.dataset.g], nd = g.needs.find((x) => x.id === el.dataset.need), pin = PINS.find((p) => p.need_id === nd.id);
     const dropped = NT.dropped.has(nd.id), lv = level(nd.importance);
     const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
-    panel.innerHTML = `<p>${esc(tm("PHASES", g.phase) || "")}</p><h3>${esc(nd.role)}</h3>
+    panel.innerHTML = `<p>${esc(tm("PHASES", g.phase) || "")}</p><h3 dir="auto">${esc(nd.role)}</h3>
       <dl>${row(T("tree.period"), nd.phase_window ? `<bdi>${fmtDate(nd.phase_window[0])} ${T("arrow")} ${fmtDate(nd.phase_window[1])}</bdi>` : "—")}
         ${row(T("tree.level"), T("tree.lvl." + lv))}
         ${row(T("tree.source"), nd.mentioned ? T("tree.mentioned") : T("tree.inferred"))}
@@ -535,12 +574,12 @@ function ntWire(r) {
         ${pin ? row(T("tree.pinned"), esc(pinName(pin))) : ""}
         ${row(T("tree.imp"), `${num(pct(nd.importance))}%`)}</dl>
       <div class="nt-bar"><i></i></div>
-      ${nd.reason ? `<p class="nt-why">${esc(nd.reason)}</p>` : ""}
-      ${nd.consequence_if_ignored ? `<p class="nt-risk">${T("tree.risk")} ${esc(nd.consequence_if_ignored)}</p>` : ""}
+      ${nd.reason ? `<p class="nt-why" dir="auto">${esc(nd.reason)}</p>` : ""}
+      ${nd.consequence_if_ignored ? `<p class="nt-risk" dir="auto">${T("tree.risk")} ${esc(nd.consequence_if_ignored)}</p>` : ""}
       <div class="nt-actions"><button type="button" class="nt-drop${dropped ? " on" : ""}">${dropped ? T("tree.restore") : T("tree.drop")}</button>
         <button type="button" class="nt-back">${T("tree.back")}</button></div>`;
     requestAnimationFrame(() => requestAnimationFrame(() => { const b = panel.querySelector(".nt-bar i"); if (b) b.style.width = pct(nd.importance) + "%"; }));
-    panel.querySelector(".nt-back").onclick = () => release();
+    panel.querySelector(".nt-back").onclick = () => reset();
     panel.querySelector(".nt-drop").onclick = () => {
       const on = !NT.dropped.has(nd.id); on ? NT.dropped.add(nd.id) : NT.dropped.delete(nd.id);
       el.classList.toggle("dropped", on);
@@ -548,77 +587,60 @@ function ntWire(r) {
       fill(el);
     };
   };
-  const focusRole = (el) => {
-    const cur = box.querySelector(".nt-role.active");
-    if (!cur) NT.saved = { ...cam }; else cur.classList.remove("active");
-    el.classList.add("active"); NT.active = el.dataset.need; tree.classList.add("focused"); fly(); aim(el); draw();
-    fill(el); panel.classList.add("open");
-  };
-  function release(restore = true) {
-    const cur = box.querySelector(".nt-role.active"); if (!cur) return;
-    cur.classList.remove("active"); NT.active = null; tree.classList.remove("focused"); panel.classList.remove("open");
-    if (restore && NT.saved) { fly(); Object.assign(cam, NT.saved); draw(); }
-  }
   const tap = (el) => {
-    if (!el) return release();
-    if (el.classList.contains("nt-role")) return el.classList.contains("active") ? release() : focusRole(el);
-    release();
-    if (el.classList.contains("nt-root")) NT.rootClosed = !NT.rootClosed; else { const p = phases[el.dataset.g].phase; NT.closed[p] = !NT.closed[p]; }
-    sync();
+    if (!el || el.classList.contains("nt-root")) return reset();
+    if (el.classList.contains("nt-role")) return NT.focus?.need === el.dataset.need ? focusGroup(el.dataset.g) : focusRole(el);
+    if (el.classList.contains("nt-group")) return NT.focus?.type === "group" && NT.focus.g === el.dataset.g ? reset() : focusGroup(el.dataset.g);
   };
-  const gesture = () => { const p = [...points.values()];
-    return p.length > 1 ? { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), n: 2 } : { ...p[0], n: 1 }; };
-  const outside = (e) => e.target.closest(".nt-panel,.nt-ctl");
+  const zoomAt = (f, px, py) => {  // zoom by factor f around stage point (px, py)
+    const k = ntClamp(cam.k * f, 0.3, 3); cam.x = px - (px - cam.x) * (k / cam.k); cam.y = py - (py - cam.y) * (k / cam.k); cam.k = k; draw();
+  };
+  const inUi = (e) => e.target.closest(".nt-panel,.nt-ctl");
   box.addEventListener("pointerdown", (e) => {
-    if (outside(e) || (e.button !== 0 && e.button !== 2)) return;
-    press = points.size ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, el: e.target.closest(".nt-node"), button: e.button };
-    points.set(e.pointerId, { x: e.clientX, y: e.clientY }); tree.classList.remove("fly");
-    box.setPointerCapture(e.pointerId); previous = gesture(); box.focus({ preventScroll: true });
+    if (inUi(e) || e.button !== 0) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, el: e.target.closest(".nt-node") };
+    tree.classList.remove("fly");
   });
   box.addEventListener("pointermove", (e) => {
-    if (!points.has(e.pointerId)) return;
-    points.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 7) return;
-    press = null; release(false);
-    const now = gesture();
-    if (previous && previous.n === now.n) {
-      const dx = now.x - previous.x, dy = now.y - previous.y;
-      if (now.n === 2) { if (previous.d > 0) cam.zoom = ntClamp(cam.zoom * now.d / previous.d, 0.4, 4); cam.px += dx; cam.py += dy; }
-      else if (e.shiftKey || e.buttons === 2) { cam.px += dx; cam.py += dy; }
-      else { cam.ry = ntClamp(cam.ry + dx * 0.15, -45, 45); cam.rx = ntClamp(cam.rx - dy * 0.15, -35, 45); }
-      draw();
-    }
-    previous = now;
+    if (!drag || drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    if (!drag.moved) { drag.moved = true; box.setPointerCapture(e.pointerId); box.classList.add("panning"); }
+    cam.x = drag.cx + dx; cam.y = drag.cy + dy; draw();
   });
-  box.addEventListener("pointerup", (e) => { if (press && press.id === e.pointerId && press.button === 0) tap(press.el); press = null; });
-  box.addEventListener("pointercancel", () => (press = null));
-  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) box.addEventListener(ev, (e) => { points.delete(e.pointerId); previous = points.size ? gesture() : null; });
-  // plain wheel keeps scrolling the page; Ctrl/⌘ + wheel (and trackpad pinch) zooms the tree
-  box.addEventListener("wheel", (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); release(false); tree.classList.remove("fly");
-    cam.zoom = ntClamp(cam.zoom * Math.exp(-e.deltaY * 0.002), 0.4, 4); draw(); }, { passive: false });
-  box.addEventListener("contextmenu", (e) => { if (!outside(e)) e.preventDefault(); });
-  box.addEventListener("pointerdown", (e) => { if (e.detail < 2) lastNode = !!e.target.closest(".nt-node,.nt-panel,.nt-ctl"); }, true);
-  box.addEventListener("dblclick", () => { if (!lastNode) { release(false); fly(); reset(); } });
+  const end = (e) => { if (!drag || drag.id !== e.pointerId) return;
+    const d = drag; drag = null; box.classList.remove("panning");
+    if (!d.moved && e.type === "pointerup") tap(d.el); };
+  box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+  // plain wheel keeps scrolling the page; Ctrl/⌘ + wheel (and trackpad pinch) zooms the tree around the pointer
+  box.addEventListener("wheel", (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); tree.classList.remove("fly");
+    const b = box.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.002), e.clientX - b.left, e.clientY - b.top); }, { passive: false });
+  box.addEventListener("dblclick", (e) => { if (!e.target.closest(".nt-node,.nt-panel,.nt-ctl")) reset(); });
   box.querySelector(".nt-ctl").addEventListener("click", (e) => {
     const z = e.target.closest("[data-ntz]")?.dataset.ntz; if (!z) return;
-    release(false); fly();
-    if (z === "reset") reset(); else { cam.zoom = ntClamp(cam.zoom * (z === "in" ? 1.25 : 0.8), 0.4, 4); draw(); }
+    if (z === "reset") return reset();
+    fly(); zoomAt(z === "in" ? 1.25 : 0.8, box.clientWidth / 2, box.clientHeight / 2);
   });
   box.addEventListener("keydown", (e) => {
-    if (outside(e)) return;
+    if (inUi(e)) return;
     const node = e.target.closest(".nt-node");
     if (node && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); return tap(node); }
-    if (e.key === "Escape") return release();
-    const k = { ArrowLeft: () => (cam.ry = ntClamp(cam.ry - 3, -45, 45)), ArrowRight: () => (cam.ry = ntClamp(cam.ry + 3, -45, 45)),
-      ArrowUp: () => (cam.rx = ntClamp(cam.rx + 3, -35, 45)), ArrowDown: () => (cam.rx = ntClamp(cam.rx - 3, -35, 45)),
-      "+": () => (cam.zoom = ntClamp(cam.zoom * 1.1, 0.4, 4)), "=": () => (cam.zoom = ntClamp(cam.zoom * 1.1, 0.4, 4)),
-      "-": () => (cam.zoom = ntClamp(cam.zoom / 1.1, 0.4, 4)), "0": reset }[e.key];
-    if (k) { e.preventDefault(); release(false); k(); draw(); }
+    if (e.key === "Escape" || e.key === "0") { e.preventDefault(); return reset(); }
+    const step = 40, k = { ArrowLeft: () => (cam.x += step), ArrowRight: () => (cam.x -= step), ArrowUp: () => (cam.y += step), ArrowDown: () => (cam.y -= step),
+      "+": () => zoomAt(1.15, box.clientWidth / 2, box.clientHeight / 2), "=": () => zoomAt(1.15, box.clientWidth / 2, box.clientHeight / 2),
+      "-": () => zoomAt(1 / 1.15, box.clientWidth / 2, box.clientHeight / 2) }[e.key];
+    if (k) { e.preventDefault(); k(); draw(); }
   });
-  NT.resize = resize;
-  sync(); resize();
-  const again = NT.active && box.querySelector(`.nt-role[data-need="${CSS.escape(NT.active)}"]`);
-  if (again && !again.classList.contains("off")) { const back = NT.saved; focusRole(again); NT.saved = back || NT.saved; } else NT.active = null;
+  const refocus = () => {  // after a resize / re-render: keep the same focus
+    const f = NT.focus;
+    const el = f?.type === "role" && box.querySelector(`.nt-role[data-need="${CSS.escape(f.need)}"]`);
+    if (el) { setFocus(f); zoomTo(rect(el), true); }
+    else if (f?.type === "group" && box.querySelector(`.nt-group[data-g="${f.g}"]`)) { setFocus(f); zoomTo(union([...box.querySelectorAll(`.nt-group[data-g="${f.g}"],.nt-role[data-g="${f.g}"]`)]), false); }
+    else { setFocus(null); Object.assign(cam, home); }
+    draw();
+  };
+  NT.resize = () => { if (!box.clientWidth) return; box.classList.toggle("nt-narrow", box.clientWidth <= 760); fitHome(); refocus(); };
+  NT.resize();
 }
 window.addEventListener("resize", () => { if (!$("#needsSec").classList.contains("hidden")) NT.resize?.(); });
 
@@ -653,7 +675,7 @@ function renderPinResults(host) {
   const sec = need?.sector || sector;
   const list = Object.values(PRS)
     .filter((p) => !q || `${p.name} ${p.specialty} ${p.city}`.toLowerCase().includes(q))
-    .sort((a, b) => (b.sectors.includes(sec) - a.sectors.includes(sec)) || a.name.localeCompare(b.name, "ar"))
+    .sort((a, b) => (b.sectors.includes(sec) - a.sectors.includes(sec)) || a.name.localeCompare(b.name, LANG))
     .slice(0, 8);
   box.innerHTML = list.length ? list.map((p) => `
     <button type="button" data-pinpick="${esc(p.id)}" class="${host.dataset.sel === p.id ? "on" : ""}">
@@ -724,7 +746,7 @@ function renderResults(r) {
   inf.classList.toggle("hidden", r.status !== "infeasible");
   if (r.status === "infeasible") {
     inf.innerHTML = `<div class="font-bold text-danger mb-2">${T("inf.head")}</div>
-      <ul class="text-sm space-y-1 mb-3" dir="rtl">${r.blocking.map((b) => `<li>• ${esc(b)}</li>`).join("")}</ul>
+      <ul class="text-sm space-y-1 mb-3">${r.blocking.map((b) => `<li>• ${esc(b)}</li>`).join("")}</ul>
       ${r.concessions.length ? `<div class="text-sm font-semibold mb-2">${T("inf.conc")}</div>
       <div class="flex flex-wrap gap-2">${r.concessions.map((c) => `<button class="btn btn-primary !py-1.5 text-xs" data-conc="${esc(c.id)}">${esc(c.label)}</button>`).join("")}</div>` : `<div class="text-sm">${T("inf.tryWi")}</div>`}`;
   }
@@ -760,7 +782,7 @@ function renderResults(r) {
       </div>
       ${m.external ? `<p class="text-xs text-muted leading-5">${T("card.extNote")}</p>` : ""}
       ${memberMetrics(m, sector)}
-      <p class="text-sm leading-7 bg-canvas border-s-2 border-ink p-3" dir="rtl">${esc(m.explanation)}</p>
+      <p class="text-sm leading-7 bg-canvas border-s-2 border-ink p-3" dir="auto">${esc(m.explanation)}</p>
       <div class="flex items-center justify-between gap-2 text-xs">
         <span class="text-muted">${T("card.backup")} ${m.backup ? `<b class="text-ink">${nameBtn(m.backup.id, m.backup.name)}</b> (${sar(m.backup.estimated_cost)})` : T("none")}</span>
         <button class="btn btn-danger !py-1 !px-2 text-xs shrink-0" data-reject="${esc(m.need_id)}">${T("card.reject")}</button>
@@ -770,9 +792,9 @@ function renderResults(r) {
   const ids = Object.fromEntries(r.team.map((m) => [m.practitioner.name, m.practitioner.id]));
   $("#tab-timeline").innerHTML = `<ol class="relative border-s-2 border-line ms-2 space-y-4">${r.timeline.map((t) => `
     <li class="ps-4 relative"><span class="absolute -start-[7px] top-1.5 w-3 h-3 bg-ink"></span>
-      <div class="font-bold">${esc(tm("PHASES", t.phase) || t.phase_ar)} <span class="text-xs text-muted font-normal" dir="ltr">${esc(t.start)} ${ar} ${esc(t.end)}</span></div>
+      <div class="font-bold">${esc(tm("PHASES", t.phase) || (LANG === "ar" ? t.phase_ar : t.phase_en))} <span class="text-xs text-muted font-normal" dir="ltr">${esc(t.start)} ${ar} ${esc(t.end)}</span></div>
       <div class="text-sm text-muted">${t.roles.map((x, i) => `${esc(x)}: <b class="text-ink">${ids[t.members[i]] ? nameBtn(ids[t.members[i]], t.members[i]) : esc(t.members[i])}</b>`).join(" · ")}</div></li>`).join("")}</ol>`;
-  $("#brief").textContent = r.brief || "";
+  $("#brief").textContent = r.brief || ""; $("#brief").dir = LANG === "ar" ? "rtl" : "ltr";
 }
 
 // ================================================================ 4) executive report
@@ -793,7 +815,7 @@ function renderReport() {
       <div class="flex items-center gap-4">
         <img src="/static/assets/cdf-logo.svg" width="153" height="26" alt="CDF">
         <span class="w-px h-9 bg-line2"></span>
-        <div><div class="text-xl font-bold leading-6">${LANG === "ar" ? "وصل" : "Wasl"} <span class="text-muted font-medium text-sm">${LANG === "ar" ? "Wasl" : "وصل"}</span></div><div class="text-xs text-muted">${T("rp.service")}</div></div>
+        <div><div class="text-xl font-bold leading-6">${LANG === "ar" ? `وصل <span class="text-muted font-medium text-sm">Wasl</span>` : "Wasl"}</div><div class="text-xs text-muted">${T("rp.service")}</div></div>
       </div>
       <div class="text-xs text-muted leading-6 text-end"><div>${T("rp.generated")}: <b class="text-ink">${today}</b></div><div>${T("rp.ref")}: <b class="text-ink font-mono" dir="ltr">WSL-${esc(r.session_id).toUpperCase()}</b></div></div>
     </header>
@@ -801,7 +823,7 @@ function renderReport() {
     <section class="rp-sec py-7">
       <div class="step tracking-wider">${T("rp.kicker")}</div>
       <h1 id="rpTitle" class="display-sm-bold mt-1">${T("rp.title")}</h1>
-      <p class="text-md-regular text-sub mt-3 leading-7" dir="rtl">${esc(r.idea || "")}</p>
+      <p class="text-md-regular text-sub mt-3 leading-7" dir="auto">${esc(r.idea || "")}</p>
       ${c.style?.value || r.style_notes ? `<p class="text-sm text-muted mt-1">${T("rp.style")}: <b class="text-ink">${esc(c.style?.value || r.style_notes)}</b></p>` : ""}
     </section>
 
@@ -836,7 +858,7 @@ function renderReport() {
           <td class="whitespace-nowrap font-semibold">${sar(m.estimated_cost)}${m.out_of_scope ? `<div class="text-xs text-warn font-normal">${T("card.oos")} (+${num(m.out_of_scope.surcharge)})</div>` : ""}</td>
           <td>${m.external ? "—" : pct(m.score) + "%"}</td>
           <td>${m.backup ? `${esc(m.backup.name)}<div class="text-xs text-muted whitespace-nowrap">${sar(m.backup.estimated_cost)}</div>` : T("none")}</td>
-          <td class="leading-6 text-sub" dir="rtl">${esc(m.explanation)}</td></tr>`).join("")}</tbody>
+          <td class="leading-6 text-sub" dir="auto">${esc(m.explanation)}</td></tr>`).join("")}</tbody>
       </table></div>
     </section>
 
@@ -844,7 +866,7 @@ function renderReport() {
       <h3>${T("rp.timeline")}</h3>
       <div class="space-y-3">${r.timeline.map((t) => { const a = (new Date(t.start) - t0) / span * 100, w = Math.max(2, (new Date(t.end) - new Date(t.start)) / span * 100);
         return `<div class="grid md:grid-cols-[12rem_1fr] gap-x-4 gap-y-1 items-center">
-          <div><b class="text-sm">${esc(tm("PHASES", t.phase) || t.phase_ar)}</b><div class="text-xs text-muted" dir="ltr">${esc(t.start)} ${ar} ${esc(t.end)}</div></div>
+          <div><b class="text-sm">${esc(tm("PHASES", t.phase) || (LANG === "ar" ? t.phase_ar : t.phase_en))}</b><div class="text-xs text-muted" dir="ltr">${esc(t.start)} ${ar} ${esc(t.end)}</div></div>
           <div><div class="gantt"><i style="inset-inline-start:${a}%;width:${w}%"></i></div>
             <div class="text-xs text-muted mt-1">${t.roles.map((x, i) => `${esc(x)}: <b class="text-ink">${esc(t.members[i])}</b>`).join(" · ")}</div></div></div>`; }).join("")}</div>
     </section>
@@ -856,13 +878,13 @@ function renderReport() {
 
     <section class="rp-sec pb-7">
       <h3>${T("rp.permits")}</h3>
-      ${(r.permits || []).length ? `<ol class="grid sm:grid-cols-2 gap-2" dir="rtl">${r.permits.map((p, i) => `<li class="flex items-start gap-3 border border-line p-3 text-sm"><span class="w-6 h-6 bg-brand text-white text-xs font-bold flex items-center justify-center shrink-0">${num(i + 1)}</span>${esc(p)}</li>`).join("")}</ol>`
+      ${(r.permits || []).length ? `<ol class="grid sm:grid-cols-2 gap-2">${r.permits.map((p, i) => `<li class="flex items-start gap-3 border border-line p-3 text-sm"><span class="w-6 h-6 bg-brand text-white text-xs font-bold flex items-center justify-center shrink-0">${num(i + 1)}</span>${esc(p)}</li>`).join("")}</ol>`
         : `<p class="text-sm text-muted">${T("rp.noPermits")}</p>`}
     </section>
 
     <section class="pb-7">
       <h3>${T("rp.brief")}</h3>
-      <pre class="whitespace-pre-wrap font-sans text-sm leading-7 bg-canvas border border-line p-5" dir="rtl">${esc(r.brief || "")}</pre>
+      <pre class="whitespace-pre-wrap font-sans text-sm leading-7 bg-canvas border border-line p-5" dir="${LANG === "ar" ? "rtl" : "ltr"}">${esc(r.brief || "")}</pre>
     </section>
 
     <footer class="rp-sec pt-5 border-t-2 border-ink text-xs text-muted space-y-1">
@@ -957,7 +979,7 @@ function pfImgFail(img) {
 }
 function openZoom(src, cap) {
   const img = $("#pfZoomImg");
-  img.src = src; img.alt = cap; $("#pfZoomCap").textContent = cap;
+  img.src = src; img.alt = cap; $("#pfZoomCap").textContent = cap; $("#pfZoomCap").dir = "auto";
   openModal("#pfZoom");
 }
 const initials = (name) => String(name || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join(" ");
@@ -965,7 +987,7 @@ async function openPortfolio(id) {
   await loadPrs();
   const tm_ = S?.team?.find((m) => m.practitioner.id === id || m.backup?.id === id);
   const ext = tm_ && tm_.practitioner.id === id && tm_.external;
-  const p = PRS[id] || (ext ? { id, name: tm_.practitioner.name, type: "individual", specialty: (tm_.practitioner.specialties || []).join("، "),
+  const p = PRS[id] || (ext ? { id, name: tm_.practitioner.name, type: "individual", specialty: (tm_.practitioner.specialties || []).join(LANG === "ar" ? "، " : ", "),
     sectors: [], city: tm_.practitioner.city, past_works: [], collaborators: [], typical_fee_min: tm_.estimated_cost, typical_fee_max: tm_.estimated_cost } : null);
   if (!p) return;
   PF_OPEN = id;
@@ -979,14 +1001,14 @@ async function openPortfolio(id) {
       <div class="flex-1 min-w-[220px] space-y-2">
         <div class="step tracking-wider">${T("pf.kicker")} · ${tm("TYPE", p.type)}</div>
         <h2 id="pfName" class="display-xs-bold">${esc(p.name)}</h2>
-        <div class="text-sm text-sub" dir="rtl">${esc(p.specialty)}${p.city ? " · " + esc(p.city) : ""}</div>
+        <div class="text-sm text-sub">${esc(p.specialty)}${p.city ? " · " + esc(p.city) : ""}</div>
         <div class="flex flex-wrap gap-1">
           ${p.verified_license ? `<span class="pill bg-ok-soft text-ok">${T("pf.verified")}</span>` : ""}
           ${p.is_rising_talent ? `<span class="pill bg-accent-soft text-accent">${T("pf.rising")}</span>` : ""}
           ${p.remote_ok ? `<span class="pill bg-slate-soft text-slate">${T("pf.remote")}</span>` : ""}
           ${(p.sectors || []).map((s) => `<span class="pill bg-slate-soft text-slate">${esc(tm("SECTORS", s))}</span>`).join("")}
           ${ext ? `<span class="pill bg-slate-soft text-slate">${T("card.external")}</span>` : ""}
-          ${roles.length ? `<span class="pill bg-brand text-white">${T("pf.inTeam")}${roles.map(esc).join("، ")}</span>` : ""}
+          ${roles.length ? `<span class="pill bg-brand text-white">${T("pf.inTeam")}${roles.map(esc).join(LANG === "ar" ? "، " : ", ")}</span>` : ""}
         </div>
       </div>
       <div class="space-y-2 min-w-[200px]"><div class="kpi"><div class="step">${T("pf.fee")}</div><div class="v !text-lg">${fee}</div></div>
@@ -1004,11 +1026,11 @@ async function openPortfolio(id) {
                 class="aspect-video w-full object-cover rounded-xl transition-transform duration-500 ease-out group-hover:scale-105" onerror="pfImgFail(this)">
               <span class="pf-zoom" aria-hidden="true">⤢</span>`
             : `<div class="pf-art">${poster(sector, p.id + w.title, w.year)}`}
-            <div class="cap" dir="rtl"><div class="text-xs opacity-80">${esc(w.year)} · ${esc(w.role)}</div><div class="font-bold text-lg leading-7">${esc(w.title)}</div></div>
+            <div class="cap"><div class="text-xs opacity-80">${esc(w.year)} · ${esc(w.role)}</div><div class="font-bold text-lg leading-7">${esc(w.title)}</div></div>
           ${w.image_url ? "</button>" : "</div>"}
           <div class="p-4 space-y-2 flex-1">
-            <p class="text-sm text-sub leading-6" dir="rtl">${esc(w.description)}</p>
-            ${(w.collaborator_ids || []).length ? `<div class="text-xs text-muted">${T("pf.with")}: ${w.collaborator_ids.map((c) => (PRS[c] ? nameBtn(c, nm(c)) : esc(c))).join("، ")}</div>` : ""}
+            <p class="text-sm text-sub leading-6">${esc(w.description)}</p>
+            ${(w.collaborator_ids || []).length ? `<div class="text-xs text-muted">${T("pf.with")}: ${w.collaborator_ids.map((c) => (PRS[c] ? nameBtn(c, nm(c)) : esc(c))).join(LANG === "ar" ? "، " : ", ")}</div>` : ""}
           </div></article>`).join("")}</div>`
         : `<div class="border border-dashed border-line2 p-8 text-center text-sm text-muted">${ext ? T("pf.extNote") : T("pf.noWorks")}</div>`}
     </div>`;
@@ -1048,8 +1070,8 @@ async function openContact(id, focus = "person") {
       ${avatar(p)}
       <div class="min-w-0"><div class="step tracking-wider">${T("ct.kicker")} · ${tm("TYPE", p.type)}</div>
         <h2 id="ctName" class="text-xl font-bold leading-7">${esc(p.name)}</h2>
-        <div class="text-xs text-muted">${esc(p.specialty || (p.specialties || []).join("، "))}${p.city ? " · " + esc(p.city) : ""}</div>
-        ${roles.length ? `<span class="pill bg-brand text-white mt-1">${T("pf.inTeam")}${roles.map(esc).join("، ")}</span>` : ""}</div>
+        <div class="text-xs text-muted">${esc(p.specialty || (p.specialties || []).join(LANG === "ar" ? "، " : ", "))}${p.city ? " · " + esc(p.city) : ""}</div>
+        ${roles.length ? `<span class="pill bg-brand text-white mt-1">${T("pf.inTeam")}${roles.map(esc).join(LANG === "ar" ? "، " : ", ")}</span>` : ""}</div>
     </div>
     <div class="p-6 space-y-4">
       ${isCo ? "" : sec("person", T("ct.person"), person)}
@@ -1094,7 +1116,7 @@ async function whatIf(opts = {}) {
   else if (opts.pins && S) { PINS = (S.pins || []).map((p) => ({ ...p })); renderPinHosts(); renderNeeds(S); }  // server refused: revert
 }
 function reset() {
-  S = null; PINS = []; ADV_SEEN = 0; Object.assign(NT, { camera: null, saved: null, closed: {}, rootClosed: false, dropped: new Set(), active: null }); $("#chat").innerHTML = ""; chips([]); $("#input").value = "";
+  S = null; PINS = []; ADV_SEEN = 0; Object.assign(NT, { focus: null, dropped: new Set() }); $("#chat").innerHTML = ""; chips([]); $("#input").value = "";
   ["#needsSec", "#teamSec", "#error"].forEach((s) => $(s).classList.add("hidden"));
   $("#pinBoxWIWrap").hidden = true; $$("[data-pinhost]").forEach((h) => { h.innerHTML = ""; delete h.dataset.sel; });
   $("#latency").textContent = ""; $("#statusPill").textContent = tm("STATUS", "clarifying");
@@ -1112,7 +1134,7 @@ document.addEventListener("click", async (e) => {
   if (t.dataset.q) {
     if (!S) { $("#input").value = t.dataset.q + " "; $("#input").focus(); } else send(t.dataset.q);
   } else if (t.dataset.demo) {
-    reset(); const idea = DEMOS[t.dataset.demo];
+    reset(); const idea = (LANG === "en" ? DEMOS_EN : DEMOS)[t.dataset.demo];
     $("#input").value = idea; $("#input").focus();
   } else if (t.dataset.conc) {
     const r = await api(`/api/sessions/${S.session_id}/apply-concession`, { concession_id: t.dataset.conc }, T("ld.conc"));

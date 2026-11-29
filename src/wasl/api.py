@@ -8,6 +8,8 @@ from datetime import date
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from typing import Literal
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -59,22 +61,33 @@ def index():
     return FileResponse(STATIC / "index.html")
 
 
+Lang = Literal["ar", "en"]
+
+
 class StartIn(BaseModel):
     idea: str = Field(min_length=3)
     style_notes: str = ""
+    lang: Lang = "ar"
 
 
 class MessageIn(BaseModel):
     text: str = Field(min_length=1)
+    lang: Lang | None = None  # active UI language (None = keep the session's)
+
+
+class LangIn(BaseModel):
+    lang: Lang
 
 
 class BuildIn(BaseModel):
+    lang: Lang | None = None
     needs: list[Need] | None = None
     drop_need_ids: list[str] = []
     pins: list[Pin] | None = None  # suggested members to build the team around (None = keep current)
 
 
 class WhatIfIn(BaseModel):
+    lang: Lang | None = None
     budget: int | None = Field(None, gt=0)
     deadline_shift_days: int | None = None
     allow_remote: bool | None = None
@@ -82,6 +95,7 @@ class WhatIfIn(BaseModel):
 
 
 class CardEditIn(BaseModel):
+    lang: Lang | None = None
     start_date: date | None = None
     show_date: date | None = None   # تاريخ يوم العرض الرسمي
     deadline: date | None = None
@@ -89,16 +103,19 @@ class CardEditIn(BaseModel):
 
 class ConcessionIn(BaseModel):
     concession_id: str
+    lang: Lang | None = None
 
 
 def _orch() -> Orchestrator:
     return app.state.orch
 
 
-def _get(sid: str) -> SessionState:
+def _get(sid: str, lang: str | None = None) -> SessionState:
     st = SESSIONS.get(sid)
     if st is None:
         raise HTTPException(404, "session not found")
+    if lang is not None:  # every call carries the active UI language: switching updates the session at once
+        _orch().set_lang(st, lang)
     return st
 
 
@@ -118,58 +135,70 @@ def health():
 
 
 @app.get("/api/practitioners")
-def practitioners():
-    prs = _orch().prs
-    return [{"id": p.id, "name": p.name, "type": p.type, "specialty": "، ".join(p.specialties),
-             "specialties": p.specialties, "sectors": p.sectors, "city": p.city, "remote_ok": p.remote_ok,
-             "typical_fee_min": p.price_min, "typical_fee_max": p.price_max,
-             "is_rising_talent": p.is_rising_talent, "verified_license": p.verified_license,
-             "gender": p.gender, "availability": [[str(a), str(b)] for a, b in p.availability],
-             "contact": p.contact(),
-             "collaborators": [{"id": c, "name": prs[c].name} for c in sorted(p.collaborators) if c in prs],
-             "past_works": [w.model_dump() for w in p.past_works]}
-            for p in sorted(prs.values(), key=lambda p: p.id)]
+def practitioners(lang: Lang = "ar"):
+    o = _orch()
+    prs = o.prs
+    out = []
+    for p in sorted(prs.values(), key=lambda p: p.id):
+        v = o.practitioner_view(p, lang)
+        out.append({"id": p.id, "name": v["name"], "type": p.type, "specialty": v["specialty"],
+                    "specialties": v["specialties"], "sectors": p.sectors, "city": v["city"], "remote_ok": p.remote_ok,
+                    "typical_fee_min": p.price_min, "typical_fee_max": p.price_max,
+                    "is_rising_talent": p.is_rising_talent, "verified_license": p.verified_license,
+                    "gender": p.gender, "availability": [[str(a), str(b)] for a, b in p.availability],
+                    "contact": v["contact"],
+                    "collaborators": [{"id": c, "name": o.practitioner_view(prs[c], lang)["name"]}
+                                      for c in sorted(p.collaborators) if c in prs],
+                    "past_works": v["past_works"]})
+    return out
 
 
 @app.post("/api/sessions")
 def start(body: StartIn):
-    st = _orch().start(body.idea, body.style_notes)
+    st = _orch().start(body.idea, body.style_notes, body.lang)
     SESSIONS[st.id] = st
     return _orch().view(st)
 
 
 @app.get("/api/sessions/{sid}")
-def get_session(sid: str):
-    return _orch().view(_get(sid))
+def get_session(sid: str, lang: Lang | None = None):
+    return _orch().view(_get(sid, lang))
+
+
+@app.post("/api/sessions/{sid}/lang")
+def set_lang(sid: str, body: LangIn):
+    """Language toggle: the session switches immediately (pending question, explanations, brief, report)."""
+    return _run(lambda st: st, _get(sid, body.lang))
 
 
 @app.post("/api/sessions/{sid}/message")
 def message(sid: str, body: MessageIn):
-    return _run(_orch().message, _get(sid), body.text)
+    return _run(_orch().message, _get(sid, body.lang), body.text)
 
 
 @app.post("/api/sessions/{sid}/card")
 def edit_card(sid: str, body: CardEditIn):
     """Edit start / official show / delivery dates; schedule, team, report and critical deadlines follow."""
-    return _run(_orch().update_card, _get(sid), body.start_date, body.show_date, body.deadline)
+    return _run(_orch().update_card, _get(sid, body.lang), body.start_date, body.show_date, body.deadline)
 
 
 @app.post("/api/sessions/{sid}/build-team")
 def build_team(sid: str, body: BuildIn | None = None):
     body = body or BuildIn()
-    return _run(_orch().build_team, _get(sid), body.needs, body.drop_need_ids, body.pins)
+    return _run(_orch().build_team, _get(sid, body.lang), body.needs, body.drop_need_ids, body.pins)
 
 
 @app.post("/api/sessions/{sid}/what-if")
 def what_if(sid: str, body: WhatIfIn):
-    return _run(_orch().what_if, _get(sid), body.budget, body.deadline_shift_days, body.allow_remote, body.pins)
+    return _run(_orch().what_if, _get(sid, body.lang), body.budget, body.deadline_shift_days, body.allow_remote,
+                body.pins)
 
 
 @app.post("/api/sessions/{sid}/reject/{need_id}")
-def reject(sid: str, need_id: str):
-    return _run(_orch().reject, _get(sid), need_id)
+def reject(sid: str, need_id: str, lang: Lang | None = None):
+    return _run(_orch().reject, _get(sid, lang), need_id)
 
 
 @app.post("/api/sessions/{sid}/apply-concession")
 def apply_concession(sid: str, body: ConcessionIn):
-    return _run(_orch().apply_concession, _get(sid), body.concession_id)
+    return _run(_orch().apply_concession, _get(sid, body.lang), body.concession_id)

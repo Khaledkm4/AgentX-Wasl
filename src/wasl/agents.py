@@ -11,20 +11,42 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError
 
 from wasl import config
+from wasl.i18n import AR, CITY_EN, EN, has_ar, tr
 from wasl.schemas import Candidate, Need, Practitioner, ProjectCard, SolveResult, TrackedField
 from wasl.solver import _avail, _loc
 
 log = logging.getLogger("wasl.agents")
 
 SECTORS = {"film": "إنتاج أفلام", "fashion": "أزياء", "heritage": "تراث ومعارض"}
+SECTORS_EN = {"film": "film production", "fashion": "fashion", "heritage": "heritage & exhibitions"}
 PHASES_AR = {"pre_production": "ما قبل الإنتاج", "production": "الإنتاج", "post_production": "ما بعد الإنتاج",
              "distribution": "التوزيع", "design": "التصميم", "show": "العرض", "marketing": "التسويق",
              "research": "البحث", "build": "التنفيذ", "operation": "التشغيل"}
-CORE = ["sector", "budget", "funding", "city", "deadline"]
-ASK_ORDER = ["sector", "budget", "funding", "city", "deadline", "start_date"]
-MAX_TURNS = 6  # practical questions only; the idea / fund-fit exchange is not counted
+PHASES_EN = {"pre_production": "pre-production", "production": "production", "post_production": "post-production",
+             "distribution": "distribution", "design": "design", "show": "show", "marketing": "marketing",
+             "research": "research", "build": "build", "operation": "operation"}
+CORE = ["sector", "budget", "city", "deadline"]
+ASK_ORDER = ["sector", "budget", "city", "deadline", "start_date"]
+MAX_TURNS = 5
 UNSURE = ("ما أدري", "ما ادري", "مدري", "ماادري", "لا أعرف", "لا اعرف", "ما أعرف", "ما اعرف", "مو متأكد",
-          "غير متأكد", "مو عارف", "أي شي", "اي شي", "على راحتك", "انت اختار", "أنت اختار")
+          "غير متأكد", "مو عارف", "أي شي", "اي شي", "على راحتك", "انت اختار", "أنت اختار",
+          "i don't know", "i dont know", "don't know", "dont know", "not sure", "no idea", "unsure", "you choose",
+          "up to you", "you decide", "whatever you think")
+
+
+def lang_of(st) -> str:
+    return "en" if getattr(st, "lang", "ar") == "en" else "ar"
+
+
+def _lang_rule(lang: str) -> str:
+    """Appended to every user-facing prompt: English mode must be 100% English."""
+    if lang == "en":
+        return ("\n\nLANGUAGE: the user interface is ENGLISH. Write every user-facing text field (questions, "
+                "quick_replies, answers, explanations, rationales, notes) in clear, friendly English ONLY — no Arabic "
+                "words or script at all; transliterate Saudi names and places (e.g. Al-Ahsa, AlUla, Riyadh). Data "
+                "fields explicitly documented as Arabic canonical values (e.g. extracted `city`, playbook `role`) "
+                "keep their Arabic form.")
+    return ""
 CITIES = ["الرياض", "جدة", "الأحساء", "الدمام", "الخبر", "العلا", "أبها", "المدينة المنورة", "مكة", "الطائف", "تبوك"]
 
 
@@ -148,21 +170,24 @@ fashion (أزياء، عروض أزياء، مجموعات ملابس), heritage
 `sector` is the primary deliverable (what is actually produced: a show -> fashion, a film -> film, an exhibition/
 pavilion -> heritage); every other domain the description clearly implies goes in `secondary_sectors`. When the
 idea already implies a sector (even indirectly), set it — NEVER ask the user to choose a sector, and never make
-them pick one of two sectors their description already combines.
+them pick one of two sectors their description already combines. The user may write in Arabic or English;
+`city` is always the Arabic city name (Riyadh -> الرياض, Al-Ahsa -> الأحساء, AlUla -> العلا, Jeddah -> جدة).
 
 Never invent values for budget, city or dates: leave them null if not stated. If the user says they don't know
 about a field, list it in `assumed`.
 
 Then write exactly ONE short, specific question in warm, natural Saudi Arabic (e.g. "حلو! ..." / "تمام، ...")
+— or in friendly English when `lang` is "en" —
 for `ask_field` (the field given to you) — only genuinely missing practical constraints (city, budget, timeline,
 scale) are worth asking. Acknowledge the hybrid nature in a few words when relevant (e.g. "فكرة حلوة تجمع
-الأزياء والتراث!"), then ask about that single field only; never ask two separate things. Give 2-4 short Arabic
-quick_replies that answer the field directly (include "ما أدري" when sensible). No English, no lists, no repeated
+الأزياء والتراث!"), then ask about that single field only; never ask two separate things. Give 2-4 short
+quick_replies that answer the field directly (include "ما أدري" / "I don't know" when sensible), in the same
+language as the question. When `lang` is "ar": no English. When `lang` is "en": no Arabic. No lists, no repeated
 greetings."""
 
 
 def is_unsure(text: str) -> bool:
-    t = text.strip()
+    t = text.strip().lower().replace("’", "'")
     return any(u in t for u in UNSURE)
 
 
@@ -174,17 +199,20 @@ def heuristic_extract(text: str) -> Extracted:
     """Keyword/regex extraction: LLM-free fallback and quick-reply parser."""
     t = _norm_digits(text)
     out = Extracted()
-    kw = {"film": ("فيلم", "وثائقي", "سينما", "تصوير", "إنتاج مرئي"),
-          "fashion": ("أزياء", "ازياء", "موضة", "مجموعة ملابس"),
-          "heritage": ("معرض", "تراث", "متحف", "جناح")}
-    hits = [sec for sec, words in kw.items() if any(w in t for w in words)]
+    kw = {"film": ("فيلم", "وثائقي", "سينما", "تصوير", "إنتاج مرئي", "film", "documentary", "movie", "cinema"),
+          "fashion": ("أزياء", "ازياء", "موضة", "مجموعة ملابس", "fashion", "runway", "catwalk", "clothing collection"),
+          "heritage": ("معرض", "تراث", "متحف", "جناح", "exhibition", "heritage", "museum", "pavilion", "exhibit")}
+    low = t.lower()
+    hits = [sec for sec, words in kw.items() if any(w in low for w in words)]
     if hits:
         # the produced artefact is primary (a show is fashion even when "تراثي"); the rest are secondary
         primary = next(s for s in ("fashion", "film", "heritage") if s in hits)
         out.sector, out.secondary_sectors = primary, [s for s in hits if s != primary]
-    out.city = next((c for c in CITIES if c in t), None)
+    out.city = next((c for c in CITIES if c in t), None) or next(
+        (ar for en, ar in CITY_EN.items() if re.search(rf"\b{re.escape(en)}\b", low)), None)
     dates = re.findall(r"\d{4}-\d{2}-\d{2}", t)
-    for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s*(ألف|الف|k|K)?\s*(ريال|SAR)?", re.sub(r"\d{4}-\d{2}-\d{2}", "", t)):
+    for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s*(ألف|الف|k|K|thousand|Thousand)?\s*(ريال|SAR|sar|riyals?)?",
+                         re.sub(r"\d{4}-\d{2}-\d{2}", "", t)):
         v = float(m.group(1).replace(",", ""))
         if m.group(2) or m.group(3) or v >= 1000:
             out.budget = int(v * 1000 if m.group(2) else v)
@@ -206,27 +234,44 @@ QUESTIONS = {
 }
 
 
+QUESTIONS_EN = {
+    "sector": ("Great! To get it right, which field is your project closest to?", ["Film / video production", "Fashion show", "Heritage exhibition"]),
+    "budget": ("Got it — roughly what budget do you have in mind, in SAR?", ["Under 50k", "Around 100k", "150k or more", "I don't know"]),
+    "city": ("Perfect — which city will the project take place in? (The city shapes the team.)", ["Riyadh", "Jeddah", "Al-Ahsa", "AlUla"]),
+    "deadline": ("And when do you want the project ready and out to the public?", ["Within 2 months", "Within 3 months", "Within 6 months", "I don't know"]),
+    "start_date": ("When can you actually start the work?", ["Next month", "In two months", "I don't know"]),
+}
+
+
+def question_for(field: str, lang: str) -> tuple[str, list[str]]:
+    q, opts = (QUESTIONS_EN if lang == "en" else QUESTIONS)[field]
+    return q, list(opts)
+
+
 def _quick_value(field: str, text: str, card: ProjectCard, today: date):
     t = text.strip()
     start = card.start_date.value or today + timedelta(30)
     table = {
-        "sector": {"فيلم / إنتاج مرئي": "film", "عرض أزياء": "fashion", "معرض تراثي": "heritage"},
-        "budget": {"أقل من 50 ألف": 40000, "حوالي 100 ألف": 100000, "150 ألف أو أكثر": 150000},
+        "sector": {"فيلم / إنتاج مرئي": "film", "عرض أزياء": "fashion", "معرض تراثي": "heritage",
+                   "film / video production": "film", "fashion show": "fashion", "heritage exhibition": "heritage"},
+        "budget": {"أقل من 50 ألف": 40000, "حوالي 100 ألف": 100000, "150 ألف أو أكثر": 150000,
+                   "under 50k": 40000, "around 100k": 100000, "150k or more": 150000},
         "deadline": {"خلال شهرين": start + timedelta(60), "خلال 3 أشهر": start + timedelta(90),
-                     "خلال 6 أشهر": start + timedelta(180)},
-        "start_date": {"الشهر الجاي": today + timedelta(30), "بعد شهرين": today + timedelta(60)},
+                     "خلال 6 أشهر": start + timedelta(180), "within 2 months": start + timedelta(60),
+                     "within 3 months": start + timedelta(90), "within 6 months": start + timedelta(180)},
+        "start_date": {"الشهر الجاي": today + timedelta(30), "بعد شهرين": today + timedelta(60),
+                       "next month": today + timedelta(30), "in two months": today + timedelta(60)},
     }
-    if field == "city" and t in CITIES:
-        return t
-    return table.get(field, {}).get(t)
+    if field == "city":
+        if t in CITIES:
+            return t
+        return CITY_EN.get(t.lower())
+    tab = table.get(field, {})
+    return tab.get(t, tab.get(t.lower()))
 
 
-def default_for(field: str, card: ProjectCard, idea: str, today: date, est: dict | None = None):
+def default_for(field: str, card: ProjectCard, idea: str, today: date):
     start = card.start_date.value or today + timedelta(30)
-    if field == "budget" and est:
-        return est["recommended"]
-    if field == "funding":
-        return "undecided"
     if field == "sector":
         return heuristic_extract(idea).sector or "film"
     if field == "budget":
@@ -263,18 +308,28 @@ STYLE_QUESTION = ("سؤال أخير 🎨 كيف تبي طابع العمل حق
 NO_STYLE, SUGGEST_STYLE = "ما فيه طابع معين", "اقترح لي طابع مناسب"
 STYLE_REPLIES = ["تراثي أصيل", "عصري بلمسة تراثية", "فخم", "شبابي", NO_STYLE, "ما أدري", SUGGEST_STYLE]
 NO_STYLE_VALUE = "بدون طابع محدد"
+STYLE_QUESTION_EN = ("One last question 🎨 What style do you want for the work? e.g. authentic heritage, modern with a "
+                     "heritage touch, luxurious or youthful — pick a button or type the style you have in mind.")
+NO_STYLE_EN, SUGGEST_STYLE_EN = "No specific style", "Suggest a style for me"
+STYLE_REPLIES_EN = ["Authentic heritage", "Modern with a heritage touch", "Luxurious", "Youthful", NO_STYLE_EN,
+                    "I don't know", SUGGEST_STYLE_EN]
+
+
+def style_prompt(lang: str) -> tuple[str, list[str]]:
+    return (STYLE_QUESTION_EN, list(STYLE_REPLIES_EN)) if lang == "en" else (STYLE_QUESTION, list(STYLE_REPLIES))
 
 
 class StyleOut(BaseModel):
-    style: str = Field(min_length=2, max_length=80)  # short Arabic label, e.g. "عصري بلمسة تراثية"
-    rationale: str = ""                              # 1-2 Arabic sentences tailored to the project
+    style: str = Field(min_length=2, max_length=80)  # short label, e.g. "عصري بلمسة تراثية" (English in "en" mode)
+    rationale: str = ""                              # 1-2 sentences tailored to the project
 
 
 STYLE_SYS = """You are the creative director of Wasl (وصل). The entrepreneur asked you to propose a work style /
 creative direction for their Saudi cultural project. From the idea, sector(s), city and budget, propose ONE tailored
 style: `style` is a short Arabic label (2-6 words, e.g. "عصري بلمسة تراثية", "وثائقي سينمائي هادئ"), `rationale` is
 1-2 warm Saudi-Arabic sentences explaining the direction concretely (palette, materials, mood, references to the
-project itself). Never invent people or facts."""
+project itself). Never invent people or facts. If `lang` is "en", write both `style` and `rationale` in English
+only (no Arabic)."""
 
 _STYLE_FALLBACK = {
     "film": ("وثائقي سينمائي هادئ بإضاءة طبيعية",
@@ -284,37 +339,55 @@ _STYLE_FALLBACK = {
     "heritage": ("تراثي أصيل بعرض متحفي حديث",
                  "خامات محلية كالحجر والخشب والطين بألوان صحراوية، مع لوحات ثنائية اللغة وإضاءة متحفية مركّزة على القطع."),
 }
+_STYLE_FALLBACK_EN = {
+    "film": ("Calm cinematic documentary in natural light",
+             "Intimate filming close to the people, natural light and a calm editing rhythm, in warm earthy tones "
+             "that keep the story centre stage."),
+    "fashion": ("Modern with a heritage touch",
+                "Clean contemporary cuts with patterns and fabrics inspired by Saudi heritage (such as Sadu and hand "
+                "embroidery), on a warmly lit runway that brings out the colours."),
+    "heritage": ("Authentic heritage with modern museum display",
+                 "Local materials such as stone, wood and clay in desert tones, with bilingual panels and focused "
+                 "museum lighting on the artefacts."),
+}
 
 
 def suggest_style(llm, st) -> StyleOut:
-    c = st.card
+    c, lang = st.card, lang_of(st)
     try:
-        out = llm.structured(STYLE_SYS, _j({"project_idea": st.idea, "sector": c.sector.value,
-                                            "secondary_sectors": c.secondary_sectors, "city": c.city.value,
-                                            "budget": c.budget.value}), StyleOut, fast=True)
-        if out.style.strip():
+        out = llm.structured(STYLE_SYS + _lang_rule(lang), _j({
+            "project_idea": st.idea, "sector": c.sector.value, "secondary_sectors": c.secondary_sectors,
+            "city": c.city.value, "budget": c.budget.value, "lang": lang}), StyleOut, fast=True)
+        if out.style.strip() and (lang != "en" or not has_ar(out.style + out.rationale)):
             return out
-        raise LLMError("empty style")
+        raise LLMError("empty style" if not out.style.strip() else "style not in English")
     except Exception as e:  # any provider/stub failure -> grounded per-sector proposal
         log.warning("style suggestion LLM failed, using sector default: %s", e)
-    style, why = _STYLE_FALLBACK.get(c.sector.value or "", _STYLE_FALLBACK["heritage"])
-    if "heritage" in c.secondary_sectors and "تراث" not in style:
-        style += " بروح تراثية"
+    fb = _STYLE_FALLBACK_EN if lang == "en" else _STYLE_FALLBACK
+    style, why = fb.get(c.sector.value or "", fb["heritage"])
+    if "heritage" in c.secondary_sectors and "تراث" not in style and "heritage" not in style.lower():
+        style += " with a heritage spirit" if lang == "en" else " بروح تراثية"
     return StyleOut(style=style, rationale=why)
 
 
 def _style_turn(llm, st, message: str):
-    t, card = message.strip(), st.card
-    if t == NO_STYLE or "ما فيه طابع" in t or "بدون طابع" in t:
+    t, card, low = message.strip(), st.card, message.strip().lower()
+    if t in (NO_STYLE, NO_STYLE_EN) or "ما فيه طابع" in t or "بدون طابع" in t or "no specific style" in low \
+            or low in ("none", "no style"):
         _set(card, "style", NO_STYLE_VALUE, "known")
         st.style_rationale = ""
-    elif t == SUGGEST_STYLE or "اقترح" in t or is_unsure(t):
+    elif t in (SUGGEST_STYLE, SUGGEST_STYLE_EN) or "اقترح" in t or "suggest" in low or is_unsure(t):
         sug = suggest_style(llm, st)
         _set(card, "style", sug.style.strip(), "assumed")
-        lead = "اقترحت لك طابع" if not is_unsure(t) else "ولا يهمك! اقترحت لك طابع"
-        st.style_rationale = f"{lead} «{sug.style.strip()}» 🎨 {sug.rationale.strip()}".strip()
-    else:
-        _set(card, "style", t[:120], "known")
+        if lang_of(st) == "en":
+            lead = "I suggested the style" if not is_unsure(t) else "No worries! I suggested the style"
+            st.style_rationale = f"{lead} “{sug.style.strip()}” 🎨 {sug.rationale.strip()}".strip()
+        else:
+            lead = "اقترحت لك طابع" if not is_unsure(t) else "ولا يهمك! اقترحت لك طابع"
+            st.style_rationale = f"{lead} «{sug.style.strip()}» 🎨 {sug.rationale.strip()}".strip()
+    else:  # an English style chip maps back onto its canonical Arabic label (rendered per language)
+        canon = AR.get(low)
+        _set(card, "style", (canon if canon in STYLE_REPLIES else t)[:120], "known")
         st.style_rationale = ""
     if card.style.value != NO_STYLE_VALUE:
         st.style_notes = card.style.value  # feeds Requirements / Explainer / Advisor prompts
@@ -323,173 +396,63 @@ def _style_turn(llm, st, message: str):
 
 
 def _ask_style(st) -> bool:
-    st.pending_field, st.question, st.quick_replies = STYLE_FIELD, STYLE_QUESTION, list(STYLE_REPLIES)
-    st.history.append({"role": "assistant", "text": STYLE_QUESTION})
-    return False
-
-
-# ---------------------------------------------------------------- 1c. fund fit, budget estimate, funding
-FIT_FIELD, IDEA_FIELD, FUNDING_FIELD = "fit", "idea", "funding"
-FIT_GO, FIT_REVISE = "نكمل كذا", "أعدّل الفكرة"
-FIT_QUESTION = "تبي تعدّل الفكرة عشان تقرب من مجالات الصندوق، ولا نكمل عليها كذا؟"
-REVISE_QUESTION = "تمام، اكتب لي فكرتك بعد التعديل 👇"
-FUNDING_REQ, FUNDING_NO = "طلب تمويل", "لا أحتاج تمويل"
-FUNDING_QUESTION = "تمام 👍 هل تبي تقدّم طلب تمويل من الصندوق الثقافي لهالمشروع، ولا التمويل متوفر عندك؟"
-FUNDING_ACK = {"requested": "ممتاز، سجّلت إن مشروعك بيحتاج طلب تمويل من الصندوق 📝 بعد ما نبني الفريق أقدر أساعدك تجهز ملف الطلب.",
-               "not_needed": "تمام، سجّلت إن التمويل متوفر عندك."}
-CDF_SECTORS = ["الأفلام", "الأزياء", "التراث", "المتاحف", "المسرح والفنون الأدائية", "الموسيقى", "الفنون البصرية",
-               "الأدب والنشر والترجمة", "المكتبات", "العمارة والتصميم", "فنون الطهي", "المهرجانات والفعاليات الثقافية",
-               "اللغة والترجمة", "المواقع الثقافية والأثرية"]
-_CULTURE_KW = {"الموسيقى": ("موسيق", "أغني", "اغني", "عزف", "حفلة"), "المسرح والفنون الأدائية": ("مسرح", "أداء", "رقص"),
-               "الفنون البصرية": ("لوحات", "رسم", "فن تشكيلي", "نحت", "فنون بصرية"), "الأدب والنشر والترجمة": ("كتاب", "رواية", "نشر", "شعر", "ترجمة"),
-               "المكتبات": ("مكتبة",), "العمارة والتصميم": ("عمارة", "معماري", "تصميم داخلي"), "فنون الطهي": ("طبخ", "طهي", "أكلات", "مطبخ"),
-               "المهرجانات والفعاليات الثقافية": ("مهرجان", "فعالية ثقافية")}
-
-
-class FitOut(BaseModel):
-    verdict: Literal["fit", "partial", "unfit"]
-    cdf_sector: str = ""                    # closest cultural sector, Arabic
-    message: str = Field(min_length=5)     # 1-2 warm Saudi-Arabic sentences addressed to the entrepreneur
-
-
-FIT_SYS = """You screen project ideas for Wasl (وصل), a team builder for projects supported by the Saudi Cultural
-Development Fund (الصندوق الثقافي). Judge whether the idea is a CULTURAL project the fund could plausibly support.
-The fund's cultural sectors: """ + "، ".join(CDF_SECTORS) + """.
-- verdict "fit": clearly a cultural project in one of these sectors.
-- "partial": cultural but vague, or mainly commercial with a cultural angle that should be strengthened.
-- "unfit": not a cultural project (e.g. a delivery app, a generic restaurant, real estate).
-`cdf_sector`: the closest sector name from the list (Arabic), or "" if none.
-`message`: 1-2 short, warm Saudi-Arabic sentences: your preliminary read and why; for partial/unfit, one concrete
-suggestion that would bring it closer to the fund. Say it is a preliminary read, not the fund's decision. Never
-promise funding. No English, no lists."""
-
-
-def fit_check(llm, idea: str) -> FitOut:
-    try:
-        out = llm.structured(FIT_SYS, _j({"project_idea": idea}), FitOut, fast=True)
-        if out.message.strip():
-            return out
-        raise LLMError("empty fit message")
-    except Exception as e:  # provider/stub failure -> keyword read, never blocks the flow
-        log.warning("fit check LLM failed, using keywords: %s", e)
-    sec = heuristic_extract(idea).sector
-    if sec:
-        name = {"film": "الأفلام", "fashion": "الأزياء", "heritage": "التراث"}[sec]
-        return FitOut(verdict="fit", cdf_sector=name,
-                      message=f"قراءتي المبدئية: فكرتك تندرج تحت قطاع {name}، وهو من القطاعات اللي يدعمها الصندوق الثقافي 👌")
-    other = next((n for n, ws in _CULTURE_KW.items() if any(w in idea for w in ws)), None)
-    if other:
-        return FitOut(verdict="partial", cdf_sector=other,
-                      message=f"قراءتي المبدئية: فكرتك قريبة من قطاع {other} اللي يدعمه الصندوق، بس وصل حالياً يبني فرق "
-                              "الأفلام والأزياء والتراث، فبنقرّبها لأقرب مجال منها.")
-    return FitOut(verdict="partial", message="قراءتي المبدئية: ما اتضح لي المجال الثقافي للفكرة بشكل كافي، "
-                                             "فبسألك كم سؤال عشان نحددها صح.")
-
-
-def _price_band(role: str, sector: str, prs: dict) -> tuple[float, float]:
-    key = role.split()[:2]
-    hits = [p for p in prs.values() if sector in p.sectors and all(w in " ".join(p.specialties) for w in key)]
-    if not hits:
-        return 12000.0, 20000.0
-    return sum(p.price_min for p in hits) / len(hits), sum(p.price_max for p in hits) / len(hits)
-
-
-def estimate_budget(card: ProjectCard, prs: dict) -> dict:
-    """Grounded expected budget: the playbook's core roles priced at the average fee range of matching practitioners,
-    plus ~15% for operations and contingency."""
-    sector = card.sector.value or "film"
-    roles = [(r["role"], sector) for r in load_playbook(sector).get("typical_roles", []) if r["importance"] >= 0.6]
-    for s in card.secondary_sectors:  # hybrid projects usually add one specialist from the other sector
-        top = sorted(load_playbook(s).get("typical_roles", []), key=lambda r: -r["importance"])[:1]
-        roles += [(r["role"], s) for r in top if r["role"] not in {x for x, _ in roles}]
-    lo = hi = 0.0
-    for role, sec in roles:
-        a, b = _price_band(role, sec, prs or {})
-        lo, hi = lo + a, hi + b
-    r5 = lambda x: int(max(5000, round(x / 5000) * 5000))
-    return {"low": r5(lo), "high": r5(hi), "recommended": r5((lo + hi) / 2 * 1.15), "roles": len(roles)}
-
-
-def budget_question(est: dict) -> tuple[str, list[str]]:
-    q = (f"حسب فكرتك ونوع الفريق اللي يحتاجه (حوالي {est['roles']} أدوار أساسية)، أتوقع تكلفة الفريق بين "
-         f"{est['low']:,} و {est['high']:,} ريال، ومع هامش للتشغيل والطوارئ أقترح ميزانية حوالي "
-         f"{est['recommended']:,} ريال 💡 كم الميزانية اللي في بالك؟")
-    return q, [f"أعتمد المقترح ({est['recommended']:,} ريال)", "أقل من 50 ألف", "حوالي 100 ألف", "150 ألف أو أكثر"]
-
-
-def _accepts_estimate(t: str) -> bool:
-    return any(w in t for w in ("أعتمد", "اعتمد", "المقترح", "التقدير", "نفس اللي قلت", "موافق"))
-
-
-def _funding_value(t: str) -> str | None:
-    t = t.strip()
-    if t == FUNDING_NO or any(w in t for w in ("لا أحتاج", "لا احتاج", "ما أحتاج", "ما احتاج", "متوفر", "ممول", "عندي تمويل")):
-        return "not_needed"
-    if t == FUNDING_REQ or any(w in t for w in ("تمويل", "أبي دعم", "ابي دعم", "نعم", "ايه", "إيه", "أكيد")):
-        return "requested"
-    return None
-
-
-def _ask(st, field: str, q: str, opts: list[str]) -> bool:
-    st.pending_field, st.question, st.quick_replies = field, q, list(opts)
+    q, opts = style_prompt(lang_of(st))
+    st.pending_field, st.question, st.quick_replies = STYLE_FIELD, q, opts
     st.history.append({"role": "assistant", "text": q})
     return False
 
 
-def _notice(st, text: str):
-    st.notices.append(text)
-    st.history.append({"role": "assistant", "text": text})
+def relocalize_question(st):
+    """UI language switched mid-intake: re-ask the pending question in the new language (deterministic text)."""
+    f, lang = st.pending_field, lang_of(st)
+    if f == STYLE_FIELD:
+        st.question, st.quick_replies = style_prompt(lang)
+    elif f in QUESTIONS:
+        st.question, st.quick_replies = question_for(f, lang)
 
 
-def _extract(llm, st, message: str, today: date, ask_field: str | None):
-    card = st.card
-    try:
-        out = llm.structured(CLARIFIER_SYS, _j({
-            "today": today, "project_idea": st.idea, "style_notes": st.style_notes, "history": st.history[-6:],
-            "current_card": card.model_dump(mode="json", exclude={"needs"}), "latest_message": message,
-            "ask_field": ask_field}), ClarifierOut, fast=True)
-        ex = out.extracted
-    except LLMError as e:
-        log.warning("clarifier LLM failed, using heuristics: %s", e)
-        out, ex = None, heuristic_extract(message)
-    if ex.sector is None or not ex.secondary_sectors:  # keyword backstop: never ask for a sector we can see
-        h = heuristic_extract(message)
-        if ex.sector is None and card.sector.status == "missing":
-            ex.sector = h.sector
-        ex.secondary_sectors = list(ex.secondary_sectors) or [s for s in h.secondary_sectors if s != ex.sector]
-    _merge(card, ex)
-    for a in ex.assumed:
-        if a in ASK_ORDER and getattr(card, a).status == "missing":
-            _set(card, a, default_for(a, card, st.idea, today, st.budget_estimate), "assumed")
-    return out
-
-
-def _intake_idea(llm, st, today: date, prs: dict) -> bool:
-    """The entrepreneur explained the idea: preliminary fund-fit read first, then extract whatever facts it states."""
-    fit = fit_check(llm, st.idea)
-    _set(st.card, "fund_fit", fit.verdict, "known")
-    _notice(st, fit.message.strip())
-    out = _extract(llm, st, st.idea, today, next((x for x in ASK_ORDER if getattr(st.card, x).status == "missing"), None))
-    if fit.verdict == "unfit":
-        return _ask(st, FIT_FIELD, FIT_QUESTION, [FIT_REVISE, FIT_GO])
-    return _next_step(llm, st, today, prs, out)
-
-
-def _next_step(llm, st, today: date, prs: dict, out) -> bool:
-    card = st.card
+def clarify(llm, st, message: str, today: date) -> bool:
+    """One Clarifier turn. Mutates st (card, pending_field, question, quick_replies). Returns True when intake is done.
+    The last step (after the practical constraints) always asks for the desired work style unless it is known."""
+    st.turns += 1
+    st.history.append({"role": "user", "text": message})
+    card, f, out = st.card, st.pending_field, None
+    if f == STYLE_FIELD:
+        _style_turn(llm, st, message)
+        st.pending_field, st.question, st.quick_replies = None, None, []
+        return True
+    quick = _quick_value(f, message, card, today) if f else None
+    if f and quick is not None:
+        _set(card, f, quick, "known")
+    elif f and is_unsure(message):
+        _set(card, f, default_for(f, card, st.idea, today), "assumed")
+    else:
+        nxt = f or next((x for x in ASK_ORDER if getattr(card, x).status == "missing"), None)
+        try:
+            out = llm.structured(CLARIFIER_SYS + _lang_rule(lang_of(st)), _j({
+                "today": today, "project_idea": st.idea, "style_notes": st.style_notes, "history": st.history[-6:],
+                "current_card": card.model_dump(mode="json", exclude={"needs"}), "latest_message": message,
+                "ask_field": nxt, "lang": lang_of(st)}), ClarifierOut, fast=True)
+            ex = out.extracted
+        except LLMError as e:
+            log.warning("clarifier LLM failed, using heuristics: %s", e)
+            ex = heuristic_extract(message)
+        if ex.sector is None or not ex.secondary_sectors:  # keyword backstop: never ask for a sector we can see
+            h = heuristic_extract(message)
+            if ex.sector is None and card.sector.status == "missing":
+                ex.sector = h.sector
+            ex.secondary_sectors = list(ex.secondary_sectors) or [s for s in h.secondary_sectors if s != ex.sector]
+        _merge(card, ex)
+        for a in ex.assumed:
+            if a in ASK_ORDER and getattr(card, a).status == "missing":
+                _set(card, a, default_for(a, card, st.idea, today), "assumed")
     if card.deadline.value and card.start_date.value and card.deadline.value <= card.start_date.value:
         _set(card, "deadline", card.start_date.value + timedelta(90), "assumed")
-    if card.sector.value and not st.budget_estimate:
-        st.budget_estimate = estimate_budget(card, prs)
-    est, bud = st.budget_estimate, card.budget
-    if est and bud.status == "known" and bud.value and bud.value < est["low"] and not est.get("warned"):
-        est["warned"] = True
-        _notice(st, f"تنبيه بسيط: ميزانيتك ({bud.value:,} ريال) أقل من تكلفة الفريق المتوقعة لهالنوع من المشاريع "
-                    f"({est['low']:,} - {est['high']:,} ريال)، فممكن نحتاج نقلل الأدوار أو نعدّل الجدول.")
+
     missing = [x for x in ASK_ORDER if getattr(card, x).status == "missing"]
     if not any(x in CORE for x in missing) or st.turns >= MAX_TURNS:
         for x in missing + (["stage"] if card.stage.status == "missing" else []):
-            _set(card, x, default_for(x, card, st.idea, today, st.budget_estimate), "assumed")
+            _set(card, x, default_for(x, card, st.idea, today), "assumed")
         if card.show_date.value is None or (card.start_date.value and card.show_date.value < card.start_date.value):
             _set(card, "show_date", card.deadline.value, "assumed")  # launch on delivery unless told otherwise
         st.pending_field, st.question, st.quick_replies = None, None, []
@@ -497,63 +460,17 @@ def _next_step(llm, st, today: date, prs: dict, out) -> bool:
             return _ask_style(st)
         return True
     nxt = missing[0]
-    if nxt == "budget" and st.budget_estimate:
-        return _ask(st, nxt, *budget_question(st.budget_estimate))
-    if nxt == FUNDING_FIELD:
-        return _ask(st, nxt, FUNDING_QUESTION, [FUNDING_REQ, FUNDING_NO])
-    q, opts = QUESTIONS[nxt]
-    if out and out.ask_field == nxt and out.question.strip():
+    lang = lang_of(st)
+    q, opts = question_for(nxt, lang)
+    # the LLM's phrasing is used only when it respects the UI language (English mode: no Arabic at all)
+    ok = (lambda x: not has_ar(x)) if lang == "en" else (lambda x: True)
+    if out and out.ask_field == nxt and out.question.strip() and ok(out.question):
         q = out.question.strip()
-        if 2 <= len(out.quick_replies) <= 4:
+        if 2 <= len(out.quick_replies) <= 4 and all(ok(x) for x in out.quick_replies):
             opts = out.quick_replies
-    return _ask(st, nxt, q, opts)
-
-
-def clarify(llm, st, message: str, today: date, prs: dict | None = None) -> bool:
-    """One Clarifier turn. Mutates st (card, pending_field, question, quick_replies, notices). Returns True when
-    intake is done. Order: idea -> preliminary fund fit -> practical questions (the budget question carries a grounded
-    estimate, then the funding choice) -> work style."""
-    prs = prs or {}
-    st.notices = []
-    st.history.append({"role": "user", "text": message})
-    card, f, t = st.card, st.pending_field, message.strip()
-    if f == STYLE_FIELD:
-        _style_turn(llm, st, message)
-        st.pending_field, st.question, st.quick_replies = None, None, []
-        return True
-    if f == FIT_FIELD and (t == FIT_REVISE or "أعدّل" in t or "اعدل" in t or "أعدل" in t):
-        return _ask(st, IDEA_FIELD, REVISE_QUESTION, [])
-    if f == FIT_FIELD and (t == FIT_GO or "نكمل" in t or "كمل" in t):
-        return _next_step(llm, st, today, prs, None)
-    if f in (FIT_FIELD, IDEA_FIELD):  # a revised idea: screen it again
-        st.idea = t
-        return _intake_idea(llm, st, today, prs)
-    if card.fund_fit.status == "missing" and f is None:  # very first message = the idea
-        return _intake_idea(llm, st, today, prs)
-
-    st.turns += 1
-    out = None
-    if f == FUNDING_FIELD:
-        v = _funding_value(t)
-        if v:
-            _set(card, "funding", v, "known")
-            _notice(st, FUNDING_ACK[v])
-        else:
-            _set(card, "funding", "undecided", "assumed")
-        return _next_step(llm, st, today, prs, None)
-    if f == "budget" and st.budget_estimate and _accepts_estimate(t):
-        _set(card, "budget", st.budget_estimate["recommended"], "known")
-        return _next_step(llm, st, today, prs, None)
-    quick = _quick_value(f, message, card, today) if f else None
-    if f and quick is not None:
-        _set(card, f, quick, "known")
-    elif f and is_unsure(message):
-        _set(card, f, default_for(f, card, st.idea, today, st.budget_estimate), "assumed")
-        if f == "budget" and st.budget_estimate:
-            _notice(st, f"ولا يهمك، اعتمدت الميزانية المقترحة {card.budget.value:,} ريال مبدئياً، وتقدر تعدّلها بعدين.")
-    else:
-        out = _extract(llm, st, message, today, f or next((x for x in ASK_ORDER if getattr(card, x).status == "missing"), None))
-    return _next_step(llm, st, today, prs, out)
+    st.pending_field, st.question, st.quick_replies = nxt, q, opts
+    st.history.append({"role": "assistant", "text": q})
+    return False
 
 
 # ---------------------------------------------------------------- 2. Requirements
@@ -561,6 +478,8 @@ class NeedDraft(BaseModel):
     role: str
     reason: str
     consequence_if_ignored: str = ""
+    reason_en: str = ""            # the same reason in plain English
+    consequence_en: str = ""       # the same consequence in plain English
     importance: float = Field(0.7, ge=0, le=1)
     confidence: float = Field(0.7, ge=0, le=1)
     phase: str
@@ -569,6 +488,7 @@ class NeedDraft(BaseModel):
     remote_ok: bool = False
     mentioned: bool = True
     sector: str | None = None  # set only for a role taken from a secondary_playbooks entry
+    role_en: str = ""          # English name of the role (display only; `role` stays the exact playbook role)
 
 
 class RequirementsOut(BaseModel):
@@ -581,13 +501,15 @@ typical_roles[].role (never invent or rename a role, e.g. no translator if it is
 roles). Include roles the user mentioned (mentioned=true) AND important listed roles they forgot (mentioned=false,
 with a concrete consequence_if_ignored, using commonly_forgotten_needs when relevant). Extra advice that is not a
 listed role (translation, permits, insurance...) belongs in `reason`/`consequence_if_ignored` text only.
-Write reason and consequence in plain Arabic. `phase` must be one of the playbook phases. start/end must lie inside
+Write reason and consequence_if_ignored in plain Arabic, and ALSO give the same two texts in plain English in
+reason_en and consequence_en (English only, no Arabic). `phase` must be one of the playbook phases. start/end must lie inside
 [start_date, deadline] and follow the phase order. remote_ok=true only for work that can be done remotely
 (editing, design, research), never for on-site work. importance/confidence in [0,1].
 Hybrid projects: if `secondary_playbooks` is non-empty, the project also draws on those sectors (e.g. a fashion
 show rooted in heritage). You MAY add at most 2 roles copied EXACTLY from a secondary playbook's typical_roles
 when the main playbook doesn't already cover that expertise; set `sector` to that playbook's sector for them and
-use a main-playbook phase. Leave `sector` null for main-playbook roles."""
+use a main-playbook phase. Leave `sector` null for main-playbook roles. Give `role_en`, the English name of
+each role."""
 
 
 def _canon_role(role: str, typical: list[str]) -> str | None:
@@ -627,7 +549,9 @@ def _fallback_needs(card: ProjectCard, idea: str, pb: dict) -> list[NeedDraft]:
         said = any(w in idea for w in r["role"].split() if len(w) > 2)
         out.append(NeedDraft(role=r["role"], phase=r["phase"], importance=r["importance"], confidence=0.6,
                              reason=f"دور أساسي في مشاريع {SECTORS.get(card.sector.value, '')}",
-                             consequence_if_ignored=forgotten.get(r["role"], ""), mentioned=said,
+                             reason_en=f"A core role in {SECTORS_EN.get(card.sector.value, 'cultural')} projects",
+                             consequence_if_ignored=forgotten.get(r["role"], ""),
+                             consequence_en=tr(forgotten.get(r["role"], ""), "en"), mentioned=said,
                              remote_ok=r["phase"] in ("post_production", "design", "research")))
     return out
 
@@ -650,6 +574,7 @@ def requirements(llm, st) -> list[Need]:
         drafts = _fallback_needs(card, st.idea, pb)
     typical = [r["role"] for r in pb.get("typical_roles", [])]
     order = pb.get("phases") or []
+    st.tips = []
     if typical:
         kept, seen, extra = [], set(), 0
         for d in drafts:
@@ -659,6 +584,7 @@ def requirements(llm, st) -> list[Need]:
                 ds, c = None, _canon_role(d.role, typical)
             if c is None:
                 st.events.append(f"اقتراح إضافي (خارج أدوار الدليل): {d.role}")
+                st.tips.append({"ar": d.role, "en": d.role_en or tr(d.role, "en")})
             elif c not in seen and not (ds and extra >= 2):
                 seen.add(c)
                 extra += bool(ds)
@@ -679,11 +605,29 @@ def requirements(llm, st) -> list[Need]:
         cons = d.consequence_if_ignored or forgotten.get(d.role, "")
         if not d.mentioned and not cons:
             cons = "قد يتأثر المشروع جودةً أو جدولاً"
+        cons_en = d.consequence_en if d.consequence_en and not has_ar(d.consequence_en) else tr(cons, "en")
+        reason_en = d.reason_en if d.reason_en and not has_ar(d.reason_en) else tr(d.reason, "en")
         needs.append(Need(id=f"n{i + 1}", role=d.role, sector=d.sector or sector, reason=d.reason,
-                          consequence_if_ignored=cons,
+                          consequence_if_ignored=cons, reason_en="" if has_ar(reason_en) else reason_en,
+                          consequence_en="" if has_ar(cons_en) else cons_en,
                           importance=d.importance, confidence=d.confidence, phase=d.phase, phase_window=(a, b),
                           remote_ok=d.remote_ok, mentioned=d.mentioned))
     return needs
+
+
+def need_text(n: Need, lang: str) -> dict:
+    """Display texts of one need in the UI language (Arabic stays canonical)."""
+    if lang != "en":
+        return {"role": n.role, "reason": n.reason, "consequence_if_ignored": n.consequence_if_ignored}
+    reason = n.reason_en or tr(n.reason, "en")
+    cons = n.consequence_en or tr(n.consequence_if_ignored, "en")
+    role = tr(n.role, "en")
+    if has_ar(reason):
+        reason = f"Needed for the {PHASES_EN.get(n.phase, n.phase)} phase of the project"
+    if has_ar(cons):
+        cons = EN["قد يتأثر المشروع جودةً أو جدولاً"]
+    return {"role": role if not has_ar(role) else f"{PHASES_EN.get(n.phase, 'Project').capitalize()} specialist",
+            "reason": reason, "consequence_if_ignored": cons}
 
 
 # ---------------------------------------------------------------- 3. Coordinator
@@ -695,11 +639,13 @@ class ConcessionOption(BaseModel):
     detail: str = ""
 
 
-def _role(needs: dict[str, Need], nid: str) -> str:
-    return needs[nid].role if nid in needs else nid
+def _role(needs: dict[str, Need], nid: str, lang: str = "ar") -> str:
+    return need_text(needs[nid], lang)["role"] if nid in needs else nid
 
 
-def explain_blocking(res: SolveResult, needs: dict[str, Need], city: str | None) -> list[str]:
+def explain_blocking(res: SolveResult, needs: dict[str, Need], city: str | None, lang: str = "ar") -> list[str]:
+    if lang == "en":
+        return _explain_blocking_en(res, needs, city)
     out = []
     for b in res.blocking_constraints:
         nid = b.split(":")[0]
@@ -722,10 +668,39 @@ def explain_blocking(res: SolveResult, needs: dict[str, Need], city: str | None)
     return out
 
 
-def concession_options(res: SolveResult, needs: dict[str, Need]) -> list[ConcessionOption]:
+def _explain_blocking_en(res: SolveResult, needs: dict[str, Need], city: str | None) -> list[str]:
+    out = []
+    for b in res.blocking_constraints:
+        nid, r = b.split(":")[0], _role(needs, b.split(":")[0], "en")
+        if "pinned practitioner" in b:
+            out.append(f"The member you suggested for “{r}” can't be locked in (pinned to more than one role or not "
+                       f"an eligible candidate).")
+        elif "no candidates retrieved" in b:
+            out.append(f"We found no suitable candidate for “{r}”.")
+        elif "no candidate available" in b:
+            out.append(f"No candidate for “{r}” is available during the required period.")
+        elif "located in" in b:
+            out.append(f"The available candidates for “{r}” are outside {tr(city, 'en') or 'the city'} and remote "
+                       f"work isn't allowed.")
+        elif b.startswith("budget"):
+            m = re.search(r"(\d+) > (\d+)", b)
+            out.append(f"The cheapest possible team costs SAR {int(m.group(1)):,} but the budget is SAR "
+                       f"{int(m.group(2)):,}." if m else "The budget doesn't cover any complete team.")
+        elif "double-booking" in b:
+            out.append("The same person is the only option for more than one role, and one person can take only one role.")
+        else:
+            out.append(b)
+    return out
+
+
+def concession_options(res: SolveResult, needs: dict[str, Need], lang: str = "ar") -> list[ConcessionOption]:
     out = []
     for i, c in enumerate(res.min_concessions):
-        if c.kind == "extra_budget_sar":
+        if lang == "en":
+            label = (f"Increase the budget by SAR {c.value:,}" if c.kind == "extra_budget_sar"
+                     else f"Shift the schedule by {c.value} days" if c.kind == "shift_days"
+                     else "Allow remote work for: " + ", ".join(_role(needs, n, "en") for n in c.value))
+        elif c.kind == "extra_budget_sar":
             label = f"زيادة الميزانية {c.value:,} ريال"
         elif c.kind == "shift_days":
             label = f"تأجيل الجدول {c.value} يوم"
@@ -737,7 +712,7 @@ def concession_options(res: SolveResult, needs: dict[str, Need]) -> list[Concess
 
 # ---------------------------------------------------------------- 4. Explainer
 class ExplainOut(BaseModel):
-    explanations: dict[str, str]  # need_id -> Arabic justification
+    explanations: dict[str, str]  # need_id -> justification (Arabic, or English in "en" mode)
     brief_intro: str = ""
 
 
@@ -749,27 +724,58 @@ short, friendly sentence saying their fee includes a small extra (the given surc
 their usual scope, e.g. "وأُضيفت إضافة بسيطة على الأتعاب لكونه خارج نطاق عمله المعتاد". If `need_brief_intro` is
 true, also write `brief_intro`: 2-3 sentences in Arabic summarising the project for a message to the team (no names)."""
 
+EXPLAINER_SYS_EN = """You are the Explainer for Wasl. For each member write 1-2 concise sentences in plain ENGLISH
+explaining why they fit their role. Use ONLY the facts given: their past_works (quote work titles exactly as given,
+inside «»), is_rising_talent, collaborators_in_team and score_breakdown. Write names exactly as given. Never mention
+any person or work not present in the facts. Key `explanations` by need_id. If a member has `out_of_scope` (not
+null), end their explanation with one short, friendly sentence saying their fee includes a small extra (the given
+surcharge) because the work is outside their usual scope, e.g. "A small extra was added to the fee because this is
+outside their usual work scope." If `need_brief_intro` is true, also write `brief_intro`: 2-3 sentences in English
+summarising the project for a message to the team (no names). English only — no Arabic words or script."""
+
 OOS_MARK = "خارج نطاق عمله المعتاد"
+OOS_MARK_EN = "outside their usual work scope"
 
 
 def member_facts(nid: str, need: Need, p: Practitioner, c: Candidate | None, team_ids: set[str],
-                 prs: dict[str, Practitioner], oos=None) -> dict:
-    return {"need_id": nid, "role": need.role, "name": p.name, "city": p.city,
-            "past_works": [w.model_dump(include={"title", "year", "role", "description"}) for w in p.past_works],
+                 prs: dict[str, Practitioner], oos=None, lang: str = "ar") -> dict:
+    L = (lambda x: tr(x, "en")) if lang == "en" else (lambda x: x)
+    return {"need_id": nid, "role": need_text(need, lang)["role"], "name": L(p.name), "city": L(p.city),
+            "past_works": [{"title": L(w.title), "year": w.year, "role": L(w.role), "description": L(w.description)}
+                           for w in p.past_works],
             "is_rising_talent": p.is_rising_talent,
-            "collaborators_in_team": [prs[x].name for x in sorted(p.collaborators & team_ids) if x in prs],
+            "collaborators_in_team": [L(prs[x].name) for x in sorted(p.collaborators & team_ids) if x in prs],
             "score_breakdown": c.score_breakdown.model_dump() if c else None,
-            "out_of_scope": {"surcharge_sar": oos.surcharge, "reason": oos.reason, "note": oos.note_ar} if oos else None}
+            "lang": lang,
+            "out_of_scope": {"surcharge_sar": oos.surcharge, "reason": oos.reason,
+                             "note": oos.note_en if lang == "en" else oos.note_ar} if oos else None}
 
 
 def _with_oos_note(text: str, f: dict) -> str:
     o = f.get("out_of_scope")
-    if not o or OOS_MARK in text:
+    if not o or OOS_MARK in text or OOS_MARK_EN in text:
         return text
     return f"{text.rstrip()} {o['note']}"
 
 
+def template_explanation_en(f: dict) -> str:
+    w = f["past_works"][0] if f["past_works"] else None
+    s = f"{f['name']} ({f['city']}) is a good fit for the {f['role']} role"
+    if w:
+        s += f"; their work includes «{w['title']}» ({w['year']}) as {w['role']}"
+    if f["is_rising_talent"]:
+        s += ", and they are a rising talent"
+    if f["collaborators_in_team"]:
+        s += f", and they have worked with {' and '.join(f['collaborators_in_team'])} before"
+    sb = f["score_breakdown"]
+    if sb:
+        s += f". Specialty match {sb['specialty']:.0%}, availability {sb['availability']:.0%}"
+    return _with_oos_note(s + ".", f)
+
+
 def template_explanation(f: dict) -> str:
+    if f.get("lang") == "en":
+        return template_explanation_en(f)
     w = f["past_works"][0] if f["past_works"] else None
     s = f"{f['name']} ({f['city']}) مناسب لدور {f['role']}"
     if w:
@@ -784,13 +790,18 @@ def template_explanation(f: dict) -> str:
     return _with_oos_note(s + ".", f)
 
 
-def explain(llm, members: list[dict], project: dict, need_intro: bool) -> ExplainOut:
+def explain(llm, members: list[dict], project: dict, need_intro: bool, lang: str = "ar") -> ExplainOut:
     try:
-        out = llm.structured(EXPLAINER_SYS, _j({"project": project, "members": members,
-                                                "need_brief_intro": need_intro}), ExplainOut)
+        out = llm.structured(EXPLAINER_SYS_EN if lang == "en" else EXPLAINER_SYS,
+                             _j({"project": project, "members": members, "need_brief_intro": need_intro,
+                                 "lang": lang}), ExplainOut)
     except LLMError as e:
         log.warning("explainer LLM failed, using templates: %s", e)
         out = ExplainOut(explanations={})
+    if lang == "en":  # English mode is 100% English: any Arabic slip falls back to the grounded template
+        out.explanations = {k: v for k, v in out.explanations.items() if not has_ar(v)}
+        if has_ar(out.brief_intro):
+            out.brief_intro = ""
     for f in members:
         if not out.explanations.get(f["need_id"], "").strip():
             out.explanations[f["need_id"]] = template_explanation(f)
@@ -816,10 +827,37 @@ present in the context; never invent people, works or prices. You can explain th
 members, suggest how to sequence phases, flag risks, advise on contracts/permits, and propose adjustments — for
 changes to budget, schedule, remote work, swapping or pinning a member, tell the user exactly which control to use
 (شريط «ماذا لو؟» للميزانية/الجدول/العمل عن بُعد، زر «محاكاة رفض العضو» للتبديل بالبديل، «اقترح عضواً» للتثبيت).
-Give 0-3 short follow-up quick_replies the user might tap next (Arabic)."""
+Give 0-3 short follow-up quick_replies the user might tap next (Arabic).
+If `lang` is "en": answer and quick_replies in clear English ONLY (no Arabic words or script), refer to the controls
+as the "What if?" bar, the "Simulate decline" button and "Suggest a member", and use member names exactly as given."""
+
+
+def _fallback_advice_en(ctx: dict, question: str) -> AdvisorOut:
+    q, lines = question.lower(), []
+    team, b = ctx.get("team") or [], ctx.get("budget_breakdown") or {}
+    if any(w in q for w in ("budget", "cost", "fee", "price", "ميزان", "تكلف")) and b:
+        lines.append(f"The team costs SAR {b.get('team_cost', 0):,} out of a SAR {b.get('budget', 0):,} budget "
+                     f"(SAR {b.get('remaining', 0):,} remaining).")
+        lines += [f"- {m['role']}: {m['member']} ~SAR {m['cost']:,}" + (" (includes a small out-of-scope extra)"
+                                                                       if m.get("out_of_scope") else "") for m in team]
+    elif any(w in q for w in ("permit", "licen", "approval", "تصريح", "تصاريح")):
+        ps = ctx.get("playbook", {}).get("permits", [])
+        lines.append("Permits usually required: " + (", ".join(ps) if ps else "no permits are recorded for this sector."))
+    elif ctx.get("timeline"):
+        lines.append("Suggested workflow:")
+        lines += [f"- {t['phase_en']} ({t['start']} → {t['end']}): " + ", ".join(
+            f"{r} ({m})" for r, m in zip(t["roles"], t["members"])) for t in ctx["timeline"]]
+    else:
+        lines += ctx.get("blocking") or ["No complete team yet."]
+    lines.append("You can adjust the budget or schedule from the “What if?” bar, or swap any member for their backup.")
+    return AdvisorOut(answer="\n".join(lines), quick_replies=["How should I split the budget?",
+                                                               "What's the workflow between members?",
+                                                               "Which permits do I need?"])
 
 
 def _fallback_advice(ctx: dict, question: str) -> AdvisorOut:
+    if ctx.get("lang") == "en":
+        return _fallback_advice_en(ctx, question)
     q = question
     lines = []
     team = ctx.get("team") or []
@@ -843,12 +881,16 @@ def _fallback_advice(ctx: dict, question: str) -> AdvisorOut:
 
 
 def consult(llm, ctx: dict, history: list[dict], message: str) -> AdvisorOut:
+    lang = ctx.get("lang", "ar")
     try:
-        out = llm.structured(ADVISOR_SYS, _j({"project": ctx, "history": history[-8:], "message": message}),
+        out = llm.structured(ADVISOR_SYS + _lang_rule(lang), _j({"project": ctx, "history": history[-8:],
+                                                                 "message": message, "lang": lang}),
                              AdvisorOut, fast=True)
         if not out.answer.strip():
             raise LLMError("empty advice")
-        out.quick_replies = [q for q in out.quick_replies if q.strip()][:3]
+        if lang == "en" and has_ar(out.answer):
+            raise LLMError("advice not in English")
+        out.quick_replies = [q for q in out.quick_replies if q.strip() and not (lang == "en" and has_ar(q))][:3]
         return out
     except LLMError as e:
         log.warning("advisor LLM failed, using grounded summary: %s", e)
@@ -910,9 +952,10 @@ def check_texts(texts: dict[str, str], team: dict[str, str], prs: dict[str, Prac
         pid = team.get(nid)
         allowed = team_ids | (prs[pid].collaborators if pid in prs else set())
         for p in prs.values():
-            if p.id not in allowed and p.name in txt:
+            if p.id not in allowed and (p.name in txt or (tr(p.name, "en") != p.name and tr(p.name, "en") in txt)):
                 issues.append(f"{nid}: mentions non-team practitioner {p.name}")
         known = {w.title for x in allowed if x in prs for w in prs[x].past_works} | {prs[x].name for x in allowed if x in prs}
+        known |= {tr(k, "en") for k in known}
         for q in QUOTED.findall(txt):
             if q.strip() not in known:
                 issues.append(f"{nid}: unknown quoted title «{q}»")

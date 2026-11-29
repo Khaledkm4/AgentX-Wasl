@@ -1,6 +1,5 @@
 """Explicit state machine: clarifying -> needs_review -> (built | infeasible). All state lives in SessionState."""
 import uuid
-import logging
 from datetime import date, timedelta
 from typing import Literal
 
@@ -8,6 +7,7 @@ from pydantic import BaseModel
 
 from wasl import agents, db, deadlines, solver
 from wasl.agents import ConcessionOption
+from wasl.i18n import has_ar, norm_lang, tr
 from wasl.schemas import Candidate, Need, Practitioner, ProjectCard, ScoreBreakdown, SolveResult, TrackedField
 
 MAX_COORDINATOR_RETRIES = 2
@@ -44,6 +44,7 @@ class TimelineItem(BaseModel):
 class SessionState(BaseModel):
     id: str
     idea: str
+    lang: Literal["ar", "en"] = "ar"        # active UI language: every user-facing text is produced/rendered in it
     style_notes: str = ""
     style_rationale: str = ""  # the Clarifier's tailored style proposal ("اقترح لي طابع مناسب")
     status: Literal["clarifying", "needs_review", "built", "infeasible"] = "clarifying"
@@ -58,6 +59,8 @@ class SessionState(BaseModel):
     explanations: dict[str, str] = {}
     explain_cache: dict[str, str] = {}  # "need_id|practitioner_id" -> text
     brief_intro: str = ""
+    brief_intros: dict[str, str] = {}       # lang -> project intro (kept across language switches)
+    tips: list[dict] = []                   # extra role suggestions outside the playbook: {"ar":..., "en":...}
     timeline: list[TimelineItem] = []
     brief: str = ""
     blocking: list[str] = []
@@ -72,20 +75,16 @@ class SessionState(BaseModel):
     events: list[str] = []
     consultation: list[dict] = []           # post-build Advisor chat: {"role": "user"|"assistant", "text": ...}
     advisor_quick_replies: list[str] = []
-    notices: list[str] = []          # assistant messages shown before the next question (fit verdict, acks)
-    budget_estimate: dict = {}       # {"low", "high", "recommended"} SAR, from playbook roles x practitioner prices
-
-
-log = logging.getLogger("wasl.orchestrator")
 
 
 class FlowError(ValueError):
     pass
 
 
-def _ek(t, nid: str) -> str:
-    """explain-cache key: the text depends on who fills the role and whether they carry an out-of-scope fee."""
-    return f"{nid}|{t.assignments[nid]}" + ("|oos" if nid in t.out_of_scope else "")
+def _ek(t, nid: str, lang: str = "ar") -> str:
+    """explain-cache key: the text depends on who fills the role, whether they carry an out-of-scope fee and the
+    UI language (Arabic keys keep their historical form)."""
+    return ("en|" if lang == "en" else "") + f"{nid}|{t.assignments[nid]}" + ("|oos" if nid in t.out_of_scope else "")
 
 
 def _weights() -> dict[str, float]:
@@ -116,11 +115,28 @@ class Orchestrator:
         return self.today or date.today()
 
     # ---------- intake ----------
-    def start(self, idea: str, style_notes: str = "") -> SessionState:
-        st = SessionState(id=uuid.uuid4().hex[:12], idea=idea, style_notes=style_notes)
+    def start(self, idea: str, style_notes: str = "", lang: str = "ar") -> SessionState:
+        st = SessionState(id=uuid.uuid4().hex[:12], idea=idea, style_notes=style_notes, lang=norm_lang(lang))
         if style_notes.strip():  # style already given up-front: the final style question is skipped
             st.card.style = TrackedField(value=style_notes.strip()[:120], status="known")
         self._clarify(st, idea)
+        return st
+
+    def set_lang(self, st: SessionState, lang: str | None) -> SessionState:
+        """Switch the session's UI language. Pending intake questions are re-asked, a built team's explanations and
+        brief are regenerated (cached per language), everything else is rendered per language in view()."""
+        if lang is None:
+            return st
+        lang = norm_lang(lang)
+        if lang == st.lang:
+            return st
+        st.lang = lang
+        st.events.append(f"language: {lang}")
+        if st.status == "clarifying":
+            agents.relocalize_question(st)
+        elif st.status == "built" and st.result and st.result.team:
+            self._explain_and_check(st)
+        st.advisor_quick_replies = []
         return st
 
     def message(self, st: SessionState, text: str) -> SessionState:
@@ -139,15 +155,23 @@ class Orchestrator:
         return st
 
     def advisor_context(self, st: SessionState) -> dict:
-        """Everything the Advisor may ground its answers on (built card, team, budget, timeline, playbook)."""
-        c, budget = st.card, self.budget(st)
+        """Everything the Advisor may ground its answers on (built card, team, budget, timeline, playbook).
+        In English mode every name/role/place is given in English so the answer stays 100% English."""
+        c, budget, lang = st.card, self.budget(st), st.lang
+        L = (lambda x: tr(x, "en")) if lang == "en" else (lambda x: x)
         pb = agents.load_playbook(c.sector.value)
-        ctx = {"idea": st.idea, "style_notes": st.style_notes, "status": st.status,
-               "card": c.model_dump(mode="json", exclude={"needs"}),
-               "needs": [{"role": n.role, "phase": n.phase, "reason": n.reason, "remote_ok": n.remote_ok,
+        if lang == "en":
+            pb = {**pb, "permits": [L(x) for x in pb.get("permits", [])],
+                  "typical_roles": [{**r, "role": L(r["role"])} for r in pb.get("typical_roles", [])],
+                  "commonly_forgotten_needs": [{"role": L(x["role"]), "why": L(x["why"])}
+                                               for x in pb.get("commonly_forgotten_needs", [])]}
+        ctx = {"lang": lang, "idea": st.idea, "style_notes": L(st.style_notes), "status": st.status,
+               "card": self._card_view(st),
+               "needs": [{"role": agents.need_text(n, lang)["role"], "phase": n.phase,
+                          "reason": agents.need_text(n, lang)["reason"], "remote_ok": n.remote_ok,
                           "window": [str(n.phase_window[0]), str(n.phase_window[1])]} for n in self.needs(st)],
                "overrides": st.overrides.model_dump(),
-               "critical_deadlines": [a["ar"] for a in self.deadlines(st)],
+               "critical_deadlines": [a[lang] for a in self.deadlines(st)],
                "playbook": {k: pb.get(k) for k in ("phases", "typical_roles", "permits", "commonly_forgotten_needs")}}
         if st.status == "built" and st.result and st.result.team:
             t, prs = st.result.team, self._p(st)
@@ -156,27 +180,25 @@ class Orchestrator:
             for n in st.card.needs:
                 pid, bk = t.assignments[n.id], t.backups.get(n.id)
                 o = t.out_of_scope.get(n.id)
-                team.append({"role": n.role, "phase": n.phase, "member": prs[pid].name, "city": prs[pid].city,
-                             "cost": t.cost_of(n.id, cost[n.id, pid]),
-                             "out_of_scope": o.note_ar if o else None,
+                team.append({"role": agents.need_text(n, lang)["role"], "phase": n.phase, "member": L(prs[pid].name),
+                             "city": L(prs[pid].city), "cost": t.cost_of(n.id, cost[n.id, pid]),
+                             "out_of_scope": (o.note_en if lang == "en" else o.note_ar) if o else None,
                              "pinned_by_user": n.id in self._pin_map(st),
                              "why": st.explanations.get(n.id, ""),
-                             "backup": prs[bk].name if bk else None})
-            ctx.update(team=team, timeline=[x.model_dump(mode="json") for x in st.timeline],
+                             "backup": L(prs[bk].name) if bk else None})
+            ctx.update(team=team, timeline=[self._timeline_view(x, lang) for x in st.timeline],
                        budget_breakdown={"budget": budget, "team_cost": t.total_cost,
                                          "remaining": (budget or 0) - t.total_cost,
                                          "per_role": {m["role"]: m["cost"] for m in team}})
         else:
-            ctx.update(blocking=st.blocking, concessions=[x.label for x in st.concessions], budget=budget)
+            nd = {n.id: n for n in st.card.needs}
+            blocking = agents.explain_blocking(st.result, nd, c.city.value, lang) if st.result else st.blocking
+            labels = [x.label for x in agents.concession_options(st.result, nd, lang)] if st.result else []
+            ctx.update(blocking=blocking, concessions=labels, budget=budget)
         return ctx
 
     def _clarify(self, st, text):
-        try:
-            prs = self.prs
-        except Exception as e:  # no DB yet: the budget estimate falls back to per-role defaults
-            log.warning("practitioners unavailable for the budget estimate: %s", e)
-            prs = {}
-        if agents.clarify(self.llm, st, text, self._today(), prs):
+        if agents.clarify(self.llm, st, text, self._today()):
             st.card.needs = agents.requirements(self.llm, st)
             st.status = "needs_review"
             st.events.append("requirements ready for review")
@@ -435,7 +457,7 @@ class Orchestrator:
         cand = {(c.need_id, c.practitioner_id): c for cs in st.candidates_pool.values() for c in cs}
         prs = self._p(st)
         return [agents.member_facts(nid, needs[nid], prs[pid], cand.get((nid, pid)), team_ids, prs,
-                                    t.out_of_scope.get(nid))
+                                    t.out_of_scope.get(nid), st.lang)
                 for nid, pid in t.assignments.items()]
 
     def _explain_and_check(self, st):
@@ -450,23 +472,25 @@ class Orchestrator:
                 return self._solve_and_explain(st)
             st.result = res
             issues = agents.check_team(res, needs, budget, city, st.candidates_pool, prs, pinned)
-        t = st.result.team
+        t, lang = st.result.team, st.lang
+        st.brief_intro = st.brief_intros.get(lang, "") if (st.brief_intros or lang == "en") else st.brief_intro
         members = self._members(st)
         project = {"idea": st.idea, "style_notes": st.style_notes, "sector": st.card.sector.value,
-                   "city": city, "budget": budget}
+                   "city": tr(city, lang), "budget": budget, "lang": lang}
         text_issues = []
         for attempt in range(MAX_FINAL_RETRIES + 2):  # LLM, one LLM retry, then grounded templates
-            todo = [m for m in members if _ek(t, m["need_id"]) not in st.explain_cache]
+            todo = [m for m in members if _ek(t, m["need_id"], lang) not in st.explain_cache]
             if todo or not st.brief_intro:
                 if attempt <= MAX_FINAL_RETRIES:
-                    out = agents.explain(self.llm, todo, project, need_intro=not st.brief_intro)
+                    out = agents.explain(self.llm, todo, project, need_intro=not st.brief_intro, lang=lang)
                 else:
                     out = agents.ExplainOut(explanations={m["need_id"]: agents.template_explanation(m) for m in todo},
                                             brief_intro=st.brief_intro or self._default_intro(st))
                 for m in todo:
-                    st.explain_cache[_ek(t, m["need_id"])] = out.explanations[m["need_id"]]
-                st.brief_intro = st.brief_intro or out.brief_intro or self._default_intro(st)
-            st.explanations = {nid: st.explain_cache[_ek(t, nid)] for nid in t.assignments}
+                    st.explain_cache[_ek(t, m["need_id"], lang)] = out.explanations[m["need_id"]]
+                intro = out.brief_intro if not (lang == "en" and has_ar(out.brief_intro)) else ""
+                st.brief_intro = st.brief_intro or intro or self._default_intro(st)
+            st.explanations = {nid: st.explain_cache[_ek(t, nid, lang)] for nid in t.assignments}
             text_issues = agents.check_texts({**st.explanations, "brief": st.brief_intro}, t.assignments, prs,
                                              t.backups)
             if not text_issues:
@@ -476,12 +500,18 @@ class Orchestrator:
             if "brief" in bad:
                 st.brief_intro = ""
             for nid in bad - {"brief"}:
-                st.explain_cache.pop(_ek(t, nid), None)
+                st.explain_cache.pop(_ek(t, nid, lang), None)
+        st.brief_intros[lang] = st.brief_intro
         st.timeline = self._timeline(st)
         st.brief = self._brief(st)
         st.check = {"ok": not issues and not text_issues, "issues": issues + text_issues}
 
     def _default_intro(self, st) -> str:
+        if st.lang == "en":
+            idea = st.idea[:200] if not has_ar(st.idea) else ""
+            sec = agents.SECTORS_EN.get(st.card.sector.value, "cultural")
+            return (f"A {sec} project in {tr(st.card.city.value, 'en')}" + (f": {idea}" if idea else
+                    f", delivered between {st.card.start_date.value} and {st.card.deadline.value}.")).strip()
         return f"مشروع {agents.SECTORS.get(st.card.sector.value, '')} في {st.card.city.value}: {st.idea[:200]}"
 
     def _timeline(self, st) -> list[TimelineItem]:
@@ -494,6 +524,8 @@ class Orchestrator:
         return sorted(out, key=lambda x: x.start)
 
     def _brief(self, st) -> str:
+        if st.lang == "en":
+            return self._brief_en(st)
         t, c, prs, pins = st.result.team, st.card, self._p(st), self._pin_map(st)
         cost = {(x.need_id, x.practitioner_id): x.estimated_cost for cs in st.candidates_pool.values() for x in cs}
         d = timedelta(st.overrides.shift_days)
@@ -525,6 +557,72 @@ class Orchestrator:
             lines += ["", "المواعيد الحرجة والالتزامات:"] + [f"- {x}" for x in crit]
         return "\n".join(lines)
 
+    def _brief_en(self, st) -> str:
+        t, c, prs, pins = st.result.team, st.card, self._p(st), self._pin_map(st)
+        L = lambda x: tr(x, "en")  # noqa: E731
+        cost = {(x.need_id, x.practitioner_id): x.estimated_cost for cs in st.candidates_pool.values() for x in cs}
+        d = timedelta(st.overrides.shift_days)
+        budget = self.budget(st)
+        sec = agents.SECTORS_EN.get(c.sector.value, c.sector.value or "")
+        lines = [f"Project brief — {sec[:1].upper() + sec[1:]}", "", st.brief_intro, "",
+                 f"City: {L(c.city.value)} | Period: {c.start_date.value + d} → {c.deadline.value + d}"
+                 + (f" | Official show date: {c.show_date.value}" if c.show_date.value else ""),
+                 f"Budget: SAR {budget:,} | Estimated team cost: SAR {t.total_cost:,}"]
+        if c.style.value:
+            lines.append(f"Work style: {L(c.style.value)}")
+        lines += ["", "Team:"]
+        for n in st.card.needs:
+            pid = t.assignments[n.id]
+            bk = t.backups.get(n.id)
+            oos = t.out_of_scope.get(n.id)
+            fee = t.cost_of(n.id, cost[n.id, pid])
+            share = f" — {fee / budget:.1%} of budget" if budget else ""
+            lines.append(f"- {agents.need_text(n, 'en')['role']}: {L(prs[pid].name)} (~SAR {fee:,}{share})"
+                         + (" [suggested by the project owner]" if n.id in pins else "")
+                         + (f" [includes +SAR {oos.surcharge:,}: {agents.OOS_MARK_EN}]" if oos else "")
+                         + (f" — backup: {L(prs[bk].name)}" if bk else ""))
+        lines += ["", "Timeline:"]
+        lines += [f"- {x['phase_en']}: {x['start']} → {x['end']} ({', '.join(x['roles'])})"
+                  for x in (self._timeline_view(x, "en") for x in st.timeline)]
+        permits = agents.load_playbook(c.sector.value).get("permits", [])
+        if permits:
+            lines += ["", "Required permits:"] + [f"- {L(p)}" for p in permits]
+        crit = [a["en"] for a in self.deadlines(st) if a["severity"] != "info"]
+        if crit:
+            lines += ["", "Critical deadlines & constraints:"] + [f"- {x}" for x in crit]
+        return "\n".join(lines)
+
+    # ---------- per-language rendering helpers ----------
+    @staticmethod
+    def _timeline_view(x: "TimelineItem", lang: str) -> dict:
+        d = x.model_dump(mode="json")
+        d["phase_en"] = agents.PHASES_EN.get(x.phase, x.phase).capitalize()
+        if lang == "en":
+            d["roles"] = [tr(r, "en") for r in x.roles]
+            d["members"] = [tr(m, "en") for m in x.members]
+        return d
+
+    def _card_view(self, st) -> dict:
+        c = st.card.model_dump(mode="json", exclude={"needs"})
+        if st.lang == "en":
+            for k in ("city", "style"):
+                if c[k]["value"]:
+                    c[k]["value"] = tr(c[k]["value"], "en")
+        return c
+
+    @staticmethod
+    def practitioner_view(p: Practitioner, lang: str) -> dict:
+        """Localised public fields of a practitioner (names, city, specialties, works, company)."""
+        L = (lambda x: tr(x, "en")) if lang == "en" else (lambda x: x)
+        contact = p.contact()
+        if contact.get("company") and lang == "en":
+            contact["company"] = {**contact["company"], "name": L(contact["company"]["name"])}
+        return {"name": L(p.name), "city": L(p.city), "specialties": [L(x) for x in p.specialties],
+                "specialty": (", " if lang == "en" else "، ").join(L(x) for x in p.specialties),
+                "past_works": [{**w.model_dump(), "title": L(w.title), "role": L(w.role),
+                                "description": L(w.description)} for w in p.past_works],
+                "contact": contact}
+
     # ---------- per-member facts for the team cards ----------
     @staticmethod
     def _availability(p: Practitioner, win, span) -> dict:
@@ -548,18 +646,32 @@ class Orchestrator:
 
     # ---------- view ----------
     def view(self, st: SessionState) -> dict:
-        out = {"session_id": st.id, "status": st.status,
-               "card": st.card.model_dump(mode="json", exclude={"needs"}),
+        lang = st.lang
+        L = (lambda x: tr(x, "en")) if lang == "en" else (lambda x: x)
+        needs = []
+        for n in st.card.needs:
+            d = n.model_dump(mode="json")
+            d.update(agents.need_text(n, lang), role_ar=n.role)
+            needs.append(d)
+        out = {"session_id": st.id, "status": st.status, "lang": lang,
+               "card": self._card_view(st),
                "question": st.question, "quick_replies": st.quick_replies,
-               "needs": [n.model_dump(mode="json") for n in st.card.needs], "events": st.events[-10:],
+               "needs": needs, "events": st.events[-10:],
+               "tips": [t[lang] for t in st.tips if lang != "en" or not has_ar(t["en"])],
                "pins": [p.model_dump() for p in st.pins],
                "consultation": st.consultation[-20:], "consultation_count": len(st.consultation),
                "advisor_quick_replies": st.advisor_quick_replies,
-               "style_rationale": st.style_rationale, "deadlines": self.deadlines(st),
-               "notices": st.notices, "budget_estimate": st.budget_estimate}
+               "style_rationale": st.style_rationale,
+               "deadlines": [{**a, **{k: L(a[k]) for k in ("member", "role", "permit") if a.get(k)}}
+                             for a in self.deadlines(st)]}
         if st.status in ("built", "infeasible"):
+            nd = {n.id: n for n in st.card.needs}
+            blocking, concessions = st.blocking, [c.model_dump() for c in st.concessions]
+            if lang == "en" and st.status == "infeasible" and st.result:
+                blocking = agents.explain_blocking(st.result, nd, st.card.city.value, "en")
+                concessions = [c.model_dump() for c in agents.concession_options(st.result, nd, "en")]
             out.update(budget=self.budget(st), overrides=st.overrides.model_dump(), check=st.check,
-                       blocking=st.blocking, concessions=[c.model_dump() for c in st.concessions])
+                       blocking=blocking, concessions=concessions)
         if st.status == "built":
             t, prs, pins = st.result.team, self._p(st), self._pin_map(st)
             cand = {(c.need_id, c.practitioner_id): c for cs in st.candidates_pool.values() for c in cs}
@@ -571,30 +683,32 @@ class Orchestrator:
                 pid, bk = t.assignments[n.id], t.backups.get(n.id)
                 c, p = cand[n.id, pid], prs[pid]
                 fee = t.cost_of(n.id, c.estimated_cost)
-                team.append({"need_id": n.id, "role": n.role, "phase": n.phase, "pinned": n.id in pins,
-                             "external": pid in st.custom_prs,
-                             "practitioner": {"id": p.id, "name": p.name, "city": p.city, "type": p.type,
-                                              "gender": p.gender, "specialties": p.specialties,
+                pv = self.practitioner_view(p, lang)
+                team.append({"need_id": n.id, "role": agents.need_text(n, lang)["role"], "phase": n.phase,
+                             "pinned": n.id in pins, "external": pid in st.custom_prs,
+                             "practitioner": {"id": p.id, "name": pv["name"], "city": pv["city"], "type": p.type,
+                                              "gender": p.gender, "specialties": pv["specialties"],
                                               "sectors": p.sectors, "remote_ok": p.remote_ok,
                                               "works_count": len(p.past_works),
                                               "since": min((w.year for w in p.past_works), default=None),
-                                              "past_works": [w.model_dump() for w in p.past_works],
+                                              "past_works": pv["past_works"],
                                               "is_rising_talent": p.is_rising_talent,
                                               "verified_license": p.verified_license,
-                                              "contact": p.contact()},
+                                              "contact": pv["contact"]},
                              "budget_share": round(fee / budget, 4) if budget else None,
                              "availability": self._availability(p, eff[n.id].phase_window, span),
-                             "location": self._location(p, st.card.city.value, n.id in t.out_of_scope),
+                             "location": {**(loc := self._location(p, st.card.city.value, n.id in t.out_of_scope)),
+                                          "city": L(loc["city"])},
                              "estimated_cost": fee, "base_cost": c.estimated_cost,
                              "out_of_scope": t.out_of_scope[n.id].model_dump() if n.id in t.out_of_scope else None,
                              "score": c.score,
                              "score_breakdown": c.score_breakdown.model_dump(),
                              "explanation": st.explanations.get(n.id, ""),
-                             "backup": {"id": bk, "name": prs[bk].name,
+                             "backup": {"id": bk, "name": L(prs[bk].name),
                                         "estimated_cost": cand[n.id, bk].estimated_cost} if bk else None})
-            out.update(team=team, total_cost=t.total_cost, notes=t.notes, idea=st.idea, style_notes=st.style_notes,
+            out.update(team=team, total_cost=t.total_cost, notes=t.notes, idea=st.idea, style_notes=L(st.style_notes),
                        project_span={"start": str(ps) if ps else None, "end": str(pe) if pe else None,
                                      "show": str(show) if show else None},
-                       permits=agents.load_playbook(st.card.sector.value).get("permits", []),
-                       timeline=[x.model_dump(mode="json") for x in st.timeline], brief=st.brief)
+                       permits=[L(x) for x in agents.load_playbook(st.card.sector.value).get("permits", [])],
+                       timeline=[self._timeline_view(x, lang) for x in st.timeline], brief=st.brief)
         return out

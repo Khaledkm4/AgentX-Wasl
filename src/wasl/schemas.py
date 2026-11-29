@@ -66,6 +66,8 @@ class Need(BaseModel):
     sector: str
     reason: str = ""
     consequence_if_ignored: str = ""
+    reason_en: str = ""                  # English rendering (UI language "en"); Arabic stays canonical
+    consequence_en: str = ""
     importance: float = Field(0.5, ge=0, le=1)
     confidence: float = Field(0.5, ge=0, le=1)
     phase: str = ""

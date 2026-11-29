@@ -9,6 +9,7 @@ from datetime import date, timedelta
 
 from ortools.sat.python import cp_model
 
+from wasl.i18n import tr
 from wasl.schemas import Candidate, Concession, Need, OutOfScope, Practitioner, SolveResult, Team
 
 Window = tuple[date, date]
@@ -27,8 +28,9 @@ def out_of_scope_flag(p: Practitioner, n: Need, city, base_cost: int, prefs: dic
     remote = p.remote_ok and not n.remote_ok  # prefers remote work but this role is on-site
     why_ar = (f"يفضّل العمل عن بُعد من {p.city} والدور يتطلب حضوراً في {city}" if remote
               else f"مقرّه {p.city} والمشروع في {city}")
-    why_en = (f"prefers remote work from {p.city} while this role is on-site in {city}" if remote
-              else f"based in {p.city} while the project is in {city}")
+    pc, cc = tr(p.city, "en"), tr(city, "en")
+    why_en = (f"prefers remote work from {pc} while this role is on-site in {cc}" if remote
+              else f"based in {pc} while the project is in {cc}")
     s = surcharge(base_cost, prefs)
     return OutOfScope(reason="remote_preference" if remote else "outside_city", member_city=p.city,
                       project_city=city, base_cost=base_cost, surcharge=s,

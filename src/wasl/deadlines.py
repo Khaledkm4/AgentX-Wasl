@@ -7,6 +7,7 @@ Sources:
 Every alert carries both Arabic and English text so the UI can switch language without a round trip."""
 from datetime import date, timedelta
 
+from wasl.i18n import tr
 from wasl.schemas import Need, Practitioner, ProjectCard
 
 WATCH_DAYS = 60   # only surface members whose slack is within this horizon
@@ -85,10 +86,11 @@ def availability_alerts(members: list[tuple[str, Practitioner, Need]], show: dat
         if not p.is_demo and p.id.startswith("ext_"):
             continue
         w0, w1 = n.phase_window
+        nm, rl = tr(p.name, "en"), tr(role, "en")
         iv = next(((a, b) for a, b in p.availability if a <= w0 and w1 <= b), None)
         if iv is None:
             ar = f"{p.name} ({role}) غير متاح بالكامل خلال فترة دوره ({w0} ← {w1}) — نسّق معه أو عدّل الجدول."
-            en = f"{p.name} ({role}) is not fully available during their role window ({w0} → {w1}) — confirm or adjust the schedule."
+            en = f"{nm} ({rl}) is not fully available during their role window ({w0} → {w1}) — confirm or adjust the schedule."
             out.append(_alert("availability", "high", w0, ar, en, 0, member=p.name, role=role))
             continue
         slack = (iv[1] - w1).days
@@ -98,8 +100,8 @@ def availability_alerts(members: list[tuple[str, Practitioner, Need]], show: dat
         ar = (f"لا يمكن تمديد المشروع أكثر من {_days_ar(slack)} لأن {p.name} ({role}) "
               f"سيصبح مشغولاً بعد {iv[1]}.") if slack else \
              f"لا يوجد أي هامش للتأخير: {p.name} ({role}) يصبح مشغولاً مباشرة بعد {iv[1]}."
-        en = (f"The project can't slip more than {_days_en(slack)}: {p.name} ({role}) becomes busy after {iv[1]}."
-              if slack else f"Zero slack: {p.name} ({role}) becomes busy right after {iv[1]}.")
+        en = (f"The project can't slip more than {_days_en(slack)}: {nm} ({rl}) becomes busy after {iv[1]}."
+              if slack else f"Zero slack: {nm} ({rl}) becomes busy right after {iv[1]}.")
         if show and n.phase in ("show", "operation") and iv[1] < show:
             ar += f" وهو غير متاح يوم العرض الرسمي ({show})."
             en += f" They are not available on the official show date ({show})."
