@@ -1,5 +1,6 @@
 """Explicit state machine: clarifying -> needs_review -> (built | infeasible). All state lives in SessionState."""
 import logging
+import re
 import uuid
 from datetime import date, timedelta
 from typing import Literal
@@ -77,6 +78,8 @@ class SessionState(BaseModel):
     consultation: list[dict] = []           # post-build Advisor chat: {"role": "user"|"assistant", "text": ...}
     advisor_quick_replies: list[str] = []
     notices: list[str] = []          # assistant messages shown before the next question (fit verdict, acks)
+    funding_text: dict[str, dict] = {}   # lang -> agent-drafted application texts (title, summary, objectives, impact)
+    funding_request: dict | None = None  # the submitted (demo) funding application
     budget_estimate: dict = {}       # {"low", "high", "recommended", "roles"} SAR: playbook roles x practitioner prices
 
 
@@ -357,6 +360,57 @@ class Orchestrator:
             members = [(n.role, prs[t.assignments[n.id]], eff[n.id]) for n in c.needs if n.id in t.assignments]
         return deadlines.compute(c, self.needs(st), agents.load_playbook(c.sector.value), self._today(),
                                  st.overrides.shift_days, members)
+
+    # ---------- funding application (Cultural Development Fund) ----------
+    def funding_checklist(self, st: SessionState) -> list[dict]:
+        """Preliminary pre-submission checklist: the sector's permits (with their deadlines) + standard documents."""
+        en, c, items = st.lang == "en", st.card, []
+        permits = [a for a in self.deadlines(st) if a.get("kind") == "permit"]
+        if not permits and c.sector.value:
+            pb = agents.load_playbook(c.sector.value)
+            permits = [{"permit": p, "en": p, "date": None} for p in pb.get("permits", [])]
+        for i, a in enumerate(permits):
+            name = a.get("permit", "")
+            if en:
+                m = re.search(r"[“\"]([^”\"]+)[”\"]", a.get("en") or "")
+                name = m.group(1) if m else tr(name, "en")
+            items.append({"id": f"permit{i}", "kind": "permit", "due": a.get("date"),
+                          "text": (f"Obtained, or started the process for: {name}" if en
+                                   else f"استخرجت «{name}» أو بدأت إجراءاته")})
+        for k, ar, en_text in agents.FUNDING_DOCS:
+            items.append({"id": k, "kind": "doc", "due": None, "text": en_text if en else ar})
+        return items
+
+    def funding_draft(self, st: SessionState) -> dict:
+        """The application form pre-filled by the agent from the conversation and the project card."""
+        if st.lang not in st.funding_text:
+            st.funding_text[st.lang] = agents.funding_draft_text(self.llm, st).model_dump()
+        c, txt = st.card, st.funding_text[st.lang]
+        city = c.city.value
+        return {"title": txt["title"], "summary": txt["summary"], "objectives": txt["objectives"], "impact": txt["impact"],
+                "sector": c.sector.value, "secondary_sectors": c.secondary_sectors,
+                "city": (tr(city, "en") if st.lang == "en" else city) if city else "",
+                "start_date": str(c.start_date.value) if c.start_date.value else "",
+                "end_date": str(c.deadline.value) if c.deadline.value else "",
+                "budget": c.budget.value, "requested_amount": c.budget.value,
+                "budget_estimate": st.budget_estimate, "checklist": self.funding_checklist(st),
+                "submitted": st.funding_request}
+
+    def submit_funding(self, st: SessionState, fields: dict, checked: list[str]) -> SessionState:
+        need = {i["id"] for i in self.funding_checklist(st)}
+        missing = need - set(checked)
+        if missing:
+            raise FlowError("complete the checklist before submitting" if st.lang == "en"
+                            else "كمّل التشيك ليست قبل إرسال الطلب")
+        amount = fields.get("requested_amount")
+        if not isinstance(amount, (int, float)) or amount <= 0:
+            raise FlowError("enter the requested amount" if st.lang == "en" else "اكتب المبلغ المطلوب")
+        st.funding_request = {"ref": f"CDF-{st.id[:6].upper()}-{len(st.events) + 1:03d}",
+                              "submitted_at": str(self._today()), "fields": fields, "checked": sorted(need)}
+        if st.card.funding.value != "requested":
+            st.card.funding = TrackedField(value="requested", status="known")
+        st.events.append("funding application prepared")
+        return st
 
     # ---------- pins (suggested members) ----------
     def _p(self, st) -> dict[str, Practitioner]:
@@ -674,7 +728,7 @@ class Orchestrator:
                "consultation": st.consultation[-20:], "consultation_count": len(st.consultation),
                "advisor_quick_replies": st.advisor_quick_replies,
                "style_rationale": st.style_rationale,
-               "notices": st.notices, "budget_estimate": st.budget_estimate,
+               "notices": st.notices, "budget_estimate": st.budget_estimate, "funding_request": st.funding_request,
                "deadlines": [{**a, **{k: L(a[k]) for k in ("member", "role", "permit") if a.get(k)}}
                              for a in self.deadlines(st)]}
         if st.status in ("built", "infeasible"):

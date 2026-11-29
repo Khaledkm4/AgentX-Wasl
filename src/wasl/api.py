@@ -101,6 +101,12 @@ class CardEditIn(BaseModel):
     deadline: date | None = None
 
 
+class FundingIn(BaseModel):
+    lang: Lang | None = None
+    fields: dict
+    checked: list[str] = []
+
+
 class ConcessionIn(BaseModel):
     concession_id: str
     lang: Lang | None = None
@@ -200,6 +206,17 @@ def what_if(sid: str, body: WhatIfIn):
 @app.post("/api/sessions/{sid}/reject/{need_id}")
 def reject(sid: str, need_id: str, lang: Lang | None = None):
     return _run(_orch().reject, _get(sid, lang), need_id)
+
+
+@app.get("/api/sessions/{sid}/funding-draft")
+def funding_draft(sid: str, lang: Lang | None = None):
+    """Funding application pre-filled by the agent + the pre-submission checklist."""
+    return _orch().funding_draft(_get(sid, lang))
+
+
+@app.post("/api/sessions/{sid}/funding-request")
+def funding_request(sid: str, body: FundingIn):
+    return _run(_orch().submit_funding, _get(sid, body.lang), body.fields, body.checked)
 
 
 @app.post("/api/sessions/{sid}/apply-concession")

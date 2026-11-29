@@ -191,6 +191,32 @@
   .modal-x { width:40px; height:40px; display:inline-flex; align-items:center; justify-content:center; font-size:18px; border:1px solid #E5E7EB; background:#fff } .modal-x:hover { background:#0D121C; color:#fff; border-color:#0D121C }
   body.modal-open { overflow:hidden }
 
+  /* Funding application modal */
+  .fd .fd-note { display:flex; gap:10px; align-items:flex-start; background:#F3F4F6; border-inline-start:3px solid #0D121C; padding:10px 12px; font-size:12.5px; line-height:20px; color:#384250 }
+  .fd .fd-sec { margin-top:22px } .fd .fd-sec > h4 { font-size:14px; font-weight:700; margin-bottom:10px; display:flex; align-items:center; gap:8px }
+  .fd .fd-sec > h4::before { content:""; width:8px; height:8px; background:#0D121C }
+  .fd .fd-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px } .fd .fd-full { grid-column:1 / -1 }
+  .fd label.fd-f { display:flex; flex-direction:column; gap:5px; font-size:12px; color:#4D5761 }
+  .fd .fd-f input, .fd .fd-f textarea { border:1px solid #D2D6DB; padding:8px 10px; font:inherit; font-size:13.5px; color:#0D121C; background:#fff; width:100%; box-sizing:border-box }
+  .fd .fd-f textarea { min-height:76px; resize:vertical; line-height:22px }
+  .fd .fd-f input:focus, .fd .fd-f textarea:focus { outline:2px solid #0D121C; outline-offset:-1px; border-color:#0D121C }
+  .fd .fd-f input[readonly] { background:#F9FAFB; color:#4D5761 }
+  .fd .fd-ai { font-size:10.5px; color:#6C737F; margin-inline-start:6px }
+  .fd .fd-prog { display:flex; align-items:center; gap:10px; font-size:12px; color:#4D5761; margin-bottom:8px }
+  .fd .fd-prog i { flex:1; height:6px; background:#EEF0F3; position:relative } .fd .fd-prog i b { position:absolute; inset-block:0; inset-inline-start:0; background:#0D121C; transition:width .25s }
+  .fd .fd-ck { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border:1px solid #E5E7EB; margin-bottom:6px; cursor:pointer; font-size:13px; line-height:20px; transition:background .15s, border-color .15s }
+  .fd .fd-ck:hover { background:#F9FAFB } .fd .fd-ck.on { border-color:#0D121C; background:#F9FAFB }
+  .fd .fd-ck input { margin-top:3px; width:16px; height:16px; accent-color:#0D121C; flex:none }
+  .fd .fd-ck .tag { font-size:10.5px; padding:0 7px; border-radius:9px; background:#EEF0F3; color:#384250; white-space:nowrap; margin-inline-start:auto; align-self:center }
+  .fd .fd-ck .tag.due { background:#FEF3F2; color:#B42318 }
+  .fd .fd-act { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:20px; padding-top:16px; border-top:1px solid #E5E7EB }
+  .fd .fd-act small { color:#6C737F; font-size:12px }
+  .fd .fd-ok { text-align:center; padding:8px 0 4px } .fd .fd-ok .big { width:56px; height:56px; border-radius:50%; background:#0D121C; color:#fff; display:grid; place-items:center; font-size:26px; margin:0 auto 10px }
+  .fd .fd-sum { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; font-size:13px; margin-top:16px; text-align:start } .fd .fd-sum dt { color:#6C737F } .fd .fd-sum dd { margin:0; font-weight:600 }
+  .fund-btn { display:inline-flex; align-items:center; gap:6px; margin-top:6px; padding:6px 12px; background:#0D121C; color:#fff; font-size:12.5px; font-weight:600 }
+  .fund-btn:hover { background:#384250 }
+  @media (max-width:640px) { .fd .fd-grid { grid-template-columns:1fr } }
+
   /* Contact modal */
   .ct-sec { border:1px solid #E5E7EB; padding:16px 18px } .ct-sec.focus { border-color:#0D121C; box-shadow:inset 3px 0 0 #8C6239 }
   [dir=rtl] .ct-sec.focus { box-shadow:inset -3px 0 0 #8C6239 }
@@ -307,6 +333,9 @@
     @page { size:A4; margin:12mm }
     * { -webkit-print-color-adjust:exact; print-color-adjust:exact }
     body.report-open > *:not(#reportModal) { display:none !important }
+    body.fund-open > *:not(#fundModal) { display:none !important }
+    body.fund-open #fundModal { position:static; display:block; background:none; padding:0; overflow:visible }
+    body.fund-open #fundModal .modal-panel { box-shadow:none; max-width:none; border-top:none; animation:none }
     body.report-open { overflow:visible }
     #reportModal { position:static; display:block; background:none; padding:0; overflow:visible }
     #reportModal .modal-panel { box-shadow:none; max-width:none; border-top:none; animation:none }
@@ -517,6 +546,17 @@
       </div>
     </div>
     <div id="reportBody" class="rp p-6 md:p-10"></div>
+  </div>
+</div>
+
+<!-- Funding application modal (pre-filled by the agent + pre-submission checklist) -->
+<div id="fundModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="fdTitle">
+  <div class="modal-panel !max-w-[720px]">
+    <div class="no-print sticky top-0 z-10 bg-white border-b border-line px-5 py-3 flex items-center justify-between gap-3">
+      <span id="fdTitle" class="text-md-medium" data-i18n="fd.bar">طلب تمويل من الصندوق الثقافي</span>
+      <button class="modal-x" data-close aria-label="إغلاق">✕</button>
+    </div>
+    <div id="fundBody" class="fd p-5 md:p-7"></div>
   </div>
 </div>
 

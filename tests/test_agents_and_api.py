@@ -385,3 +385,25 @@ def test_api_practitioners_and_build_team_with_pins(monkeypatch):
         assert c.post("/api/sessions/pin/what-if", json={"pins": [{"need_id": "film_dir"}]}).status_code == 409
     api.SESSIONS.pop("pin", None)
     api.app.state.orch = None
+
+
+def test_funding_application_draft_checklist_and_submit():
+    o = orch(DownLLM())
+    st = o.start("فيلم وثائقي عن الحرف في الأحساء بميزانية 150 ألف ريال من 2027-01-10 إلى 2027-03-25")
+    st = o.message(st, agents.FUNDING_REQ)
+    d = o.funding_draft(st)  # pre-filled by the agent (template when the LLM is down)
+    assert d["title"] and d["summary"] and len(d["objectives"]) >= 2 and d["impact"]
+    assert d["budget"] == 150000 and d["requested_amount"] == 150000 and d["city"] == "الأحساء"
+    ids = [c["id"] for c in d["checklist"]]
+    assert any(c["kind"] == "permit" for c in d["checklist"]) and "entity" in ids and "pledge" in ids
+    fields = {"title": d["title"], "requested_amount": 120000}
+    with pytest.raises(FlowError):  # the checklist is mandatory
+        o.submit_funding(st, fields, ids[:-1])
+    with pytest.raises(FlowError):
+        o.submit_funding(st, {**fields, "requested_amount": 0}, ids)
+    st = o.submit_funding(st, fields, ids)
+    q = o.view(st)["funding_request"]
+    assert q["ref"].startswith("CDF-") and q["fields"]["requested_amount"] == 120000 and set(q["checked"]) == set(ids)
+    st.lang = "en"
+    de = o.funding_draft(st)
+    assert all(not agents.has_ar(c["text"]) for c in de["checklist"]) and not agents.has_ar(de["summary"])

@@ -724,6 +724,68 @@ def clarify(llm, st, message: str, today: date, prs: dict | None = None) -> bool
     return _next_step(llm, st, today, prs, out)
 
 
+# ---------------------------------------------------------------- 1d. funding application draft (CDF)
+class FundingDraftOut(BaseModel):
+    title: str = Field(min_length=3, max_length=90)      # short project title
+    summary: str = Field(min_length=10)                  # 2-3 sentences: what, where, for whom
+    objectives: list[str] = Field(min_length=2, max_length=4)
+    impact: str = Field(min_length=10)                   # expected cultural / community impact, 1-2 sentences
+
+
+FUNDING_SYS = """You draft a funding application to the Saudi Cultural Development Fund (الصندوق الثقافي) for a
+cultural project, on behalf of the entrepreneur, from their idea and project card. Write in warm, professional
+Saudi Arabic (or English when `lang` is "en"). `title`: a short, specific project title (3-8 words). `summary`:
+2-3 sentences on what will be produced, where, and for whom. `objectives`: 2-4 concrete objectives (one short
+sentence each). `impact`: 1-2 sentences on the expected cultural and community impact. Use only facts from the
+input; never invent numbers, partners, awards or audiences."""
+
+FUNDING_DOCS = [
+    ("entity", "وثيقة سارية تثبت الكيان: سجل تجاري أو وثيقة عمل حر أو ترخيص مهني",
+     "A valid entity document: commercial registration, freelance document or professional licence"),
+    ("plan", "وصف المشروع وأهدافه (معبّأ في النموذج أعلاه)", "Project description and objectives (filled in above)"),
+    ("budget", "تفصيل الميزانية مع عروض أسعار للأدوار الرئيسية", "A budget breakdown with quotes for the key roles"),
+    ("timeline", "جدول زمني للمشروع بمراحله ومواعيده", "A project timeline with its phases and dates"),
+    ("portfolio", "ملف أعمال سابقة لك أو لفريق العمل", "A portfolio of previous work by you or the team"),
+    ("pledge", "أقر بصحة البيانات وأنها تخص مشروعاً ثقافياً قائماً على أرض المملكة",
+     "I confirm the information is accurate and relates to a cultural project in Saudi Arabia"),
+]
+
+
+def funding_draft_text(llm, st) -> FundingDraftOut:
+    c, lang = st.card, lang_of(st)
+    try:
+        out = llm.structured(FUNDING_SYS + _lang_rule(lang), _j({
+            "project_idea": st.idea, "style": c.style.value, "sector": c.sector.value,
+            "secondary_sectors": c.secondary_sectors, "city": c.city.value, "budget": c.budget.value,
+            "start_date": c.start_date.value, "deadline": c.deadline.value, "lang": lang}), FundingDraftOut, fast=True)
+        if lang != "en" or not has_ar(out.title + out.summary + out.impact + " ".join(out.objectives)):
+            return out
+        raise LLMError("wrong-language funding draft")
+    except Exception as e:  # provider/stub failure -> grounded template from the card
+        log.warning("funding draft LLM failed, using template: %s", e)
+    sec = c.sector.value or "film"
+    city = (tr(c.city.value, "en") if lang == "en" else c.city.value) if c.city.value else ""
+    idea = re.sub(r"\s*(،|,)?\s*(و?ب?الميزاني[ةه]|ب?ميزاني[ةه]|و?الميزانيه|budget|with a budget|من\s+\d{4}-|from\s+\d{4}-|\d{4}-\d{2}-\d{2}).*$",
+                  "", st.idea.strip(), flags=re.I).strip(" ،,.") or st.idea.strip()
+    if lang == "en":
+        name = SECTORS_EN.get(sec, "cultural")
+        return FundingDraftOut(
+            title=(idea[:60] if not has_ar(idea) else f"{name.capitalize()} project{' in ' + city if city else ''}"),
+            summary=f"A {name} project{' in ' + city if city else ''}: {idea if not has_ar(idea) else 'details in the project card'}. "
+                    "It will be delivered by a specialised local team assembled through Wasl.",
+            objectives=["Produce a high-quality cultural work that reflects Saudi identity",
+                        "Engage local talent and practitioners in delivering the project",
+                        "Reach a wide audience through a public launch"],
+            impact="The project supports the cultural sector by creating work for local practitioners and presenting Saudi culture to the public.")
+    name = SECTORS.get(sec, "ثقافي")
+    return FundingDraftOut(
+        title=idea[:60],
+        summary=f"مشروع في مجال {name}{' في ' + city if city else ''}: {idea}. ينفذه فريق محلي متخصص تم تشكيله عبر وصل.",
+        objectives=["تقديم عمل ثقافي بجودة عالية يعكس الهوية السعودية", "إشراك المواهب والممارسين المحليين في تنفيذ المشروع",
+                    "الوصول لجمهور واسع عبر إطلاق المشروع للعامة"],
+        impact="يدعم المشروع القطاع الثقافي بخلق فرص عمل للممارسين المحليين وتقديم الثقافة السعودية للجمهور.")
+
+
 # ---------------------------------------------------------------- 2. Requirements
 class NeedDraft(BaseModel):
     role: str

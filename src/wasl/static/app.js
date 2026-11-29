@@ -40,6 +40,18 @@ const I18N = {
     editHint: "✎ قابل للتعديل",
     SECTORS: { film: "إنتاج أفلام", fashion: "أزياء", heritage: "تراث ومعارض" },
     STAGES: { planning: "تخطيط", pre_production: "ما قبل الإنتاج", design: "التصميم" },
+    fd: { open: "📝 افتح نموذج طلب التمويل", ld: "أجهّز لك نموذج طلب التمويل…", sending: "أجهّز طلبك…",
+          note: "عبّيت لك النموذج من كلامك وبطاقة المشروع 🤖 راجعه وعدّل اللي تبيه، وبعدها أشّر على التشيك ليست.",
+          s1: "بيانات المشروع", s2: "وصف الطلب", s3: "قبل ما ترسل الطلب", ai: "(معبّأ من الوكيل)",
+          title: "عنوان المشروع", sector: "المجال", city: "المدينة", start: "تاريخ البدء", end: "تاريخ التسليم",
+          budget: "الميزانية الإجمالية (ريال)", amount: "المبلغ المطلوب من الصندوق (ريال)", summary: "وصف المشروع",
+          objectives: "الأهداف (كل هدف في سطر)", impact: "الأثر المتوقع", est: "تقدير وصل لتكلفة الفريق: {lo} – {hi} ريال",
+          permit: "تصريح", doc: "مستند", due: "قبل {d}", prog: "{n} من {t}",
+          ckNote: "قائمة مبدئية مبنية على قطاع مشروعك؛ تأكد من الشروط الرسمية في موقع الصندوق قبل التقديم.",
+          left: "باقي {n} بنود في التشيك ليست", ready: "كل شي جاهز ✓", submit: "إرسال الطلب", later: "أكمل لاحقاً",
+          done: "تم تجهيز طلب التمويل", ref: "الرقم المرجعي", date: "تاريخ التجهيز",
+          demo: "نسخة تجريبية: الطلب ما ينرسل فعلياً للصندوق، احفظه PDF وقدّمه عبر بوابة الصندوق الرسمية.",
+          print: "طباعة / حفظ PDF", close: "إغلاق", chat: "✅ جهزت طلب التمويل برقم {ref}. تقدر تفتحه وتطبعه من الزر:", view: "📄 عرض طلب التمويل" },
     FIT: { fit: "مناسب مبدئياً", partial: "مناسب جزئياً", unfit: "غير مناسب" },
     FUNDING: { requested: "طلب تمويل", not_needed: "لا يحتاج تمويل", undecided: "لم يحدد" },
     PHASES: { pre_production: "ما قبل الإنتاج", production: "الإنتاج", post_production: "ما بعد الإنتاج", distribution: "التوزيع",
@@ -118,6 +130,18 @@ const I18N = {
     editHint: "✎ Editable",
     SECTORS: { film: "Film production", fashion: "Fashion", heritage: "Heritage & exhibitions" },
     STAGES: { planning: "Planning", pre_production: "Pre-production", design: "Design" },
+    fd: { open: "📝 Open the funding application", ld: "Preparing your funding application…", sending: "Preparing your application…",
+          note: "I filled in the form from our chat and the project card 🤖 Review and edit anything, then tick the checklist.",
+          s1: "Project details", s2: "Application text", s3: "Before you submit", ai: "(filled by the agent)",
+          title: "Project title", sector: "Sector", city: "City", start: "Start date", end: "Delivery date",
+          budget: "Total budget (SAR)", amount: "Amount requested from the fund (SAR)", summary: "Project description",
+          objectives: "Objectives (one per line)", impact: "Expected impact", est: "Wasl's team-cost estimate: SAR {lo} – {hi}",
+          permit: "Permit", doc: "Document", due: "by {d}", prog: "{n} of {t}",
+          ckNote: "A preliminary list based on your project's sector; check the fund's official requirements before applying.",
+          left: "{n} checklist items left", ready: "All set ✓", submit: "Submit application", later: "Finish later",
+          done: "Funding application ready", ref: "Reference", date: "Prepared on",
+          demo: "Demo: the application is not actually sent to the fund. Save it as PDF and submit it through the fund's official portal.",
+          print: "Print / save PDF", close: "Close", chat: "✅ Your funding application {ref} is ready. You can open and print it here:", view: "📄 View funding application" },
     FIT: { fit: "Likely fit", partial: "Partial fit", unfit: "Not a fit" },
     FUNDING: { requested: "Funding request", not_needed: "No funding needed", undecided: "Undecided" },
     PHASES: { pre_production: "Pre-production", production: "Production", post_production: "Post-production", distribution: "Distribution",
@@ -181,7 +205,7 @@ const I18N = {
     "s2.step": "STEP 2", "s2.title": "Review the needs", "s2.sub": "Needs tree by project phase",
     "wi.title": "What if?", "wi.budget": "Budget", "wi.sar": "SAR", "wi.shift": "Shift schedule", "wi.days": "days", "wi.remote": "Remote work",
     "wi.apply": "Apply", "wi.pin": "📌 Suggest a member", "rp.open": "View & export final report", "rp.bar": "Final report", "rp.print": "Print / Save PDF",
-    "tab.timeline": "Timeline", "tab.brief": "Project brief", "card.title": "Project card",
+    "fd.bar": "Funding application — Cultural Development Fund", "tab.timeline": "Timeline", "tab.brief": "Project brief", "card.title": "Project card",
     "st.known": "✓ Known", "st.assumed": "~ Assumed", "st.missing": "? Missing", "dl.title": "Critical Deadlines",
     "ft.about": "The Cultural Development Fund was founded in 2021 to empower the cultural sector and strengthen its sustainability, in support of Saudi Vision 2030.",
     "ft.who": "Who we are", "ft.services": "Our services", "ft.wasl": "↳ Wasl", "ft.support": "Support", "ft.faq": "FAQ", "ft.privacy": "Privacy policy",
@@ -379,6 +403,10 @@ function render(r) {  // new server state: chat side effects + view
   // agent notes (preliminary fund-fit read, budget warnings, funding ack) come before the next question
   if (r.status === "clarifying" || (r.status === "needs_review" && (!prev || prev.status === "clarifying")))
     (r.notices || []).forEach((n) => bubble("bot", esc(n)));
+  if (prev && prev.card?.funding?.value !== "requested" && r.card?.funding?.value === "requested" && !r.funding_request) {
+    bubble("bot", `<button type="button" class="fund-btn" data-fund>${T("fd.open")}</button>`);
+    setTimeout(() => openFund(), 250);
+  }
   if (r.status === "clarifying") {
     if (r.question) bubble("bot", esc(r.question));
     chips(r.quick_replies);
@@ -1159,6 +1187,87 @@ async function openContact(id, focus = "person") {
   $("#ct-" + focus)?.scrollIntoView({ block: "nearest" });
 }
 
+// ---------------------------------------------------------------- funding application (popup on the same page)
+let FD = null;
+async function openFund() {
+  if (!S) return;
+  const r = await api(`/api/sessions/${S.session_id}/funding-draft?lang=${LANG}`, undefined, T("fd.ld"));
+  if (!r) return;
+  FD = r; renderFund(); openModal("#fundModal"); $("#fundModal").scrollTop = 0;
+}
+function renderFund() {
+  const r = FD, f = T("fd"), body = $("#fundBody");
+  if (r.submitted || S?.funding_request) return renderFundDone(r.submitted || S.funding_request);
+  const field = (id, label, val, o = {}) => `<label class="fd-f ${o.full ? "fd-full" : ""}">${label}${o.ai ? `<span class="fd-ai">${f.ai}</span>` : ""}
+    ${o.area ? `<textarea id="${id}" dir="auto">${esc(val ?? "")}</textarea>` : `<input id="${id}" type="${o.type || "text"}" dir="auto" value="${esc(val ?? "")}" ${o.ro ? "readonly" : ""} ${o.type === "number" ? 'min="1" step="1000"' : ""}>`}</label>`;
+  const sector = [r.sector, ...(r.secondary_sectors || [])].filter(Boolean).map((x) => tm("SECTORS", x)).join(" + ");
+  const est = r.budget_estimate?.low ? `<small class="fd-full text-xs text-muted">${f.est.replace("{lo}", num(r.budget_estimate.low)).replace("{hi}", num(r.budget_estimate.high))}</small>` : "";
+  body.innerHTML = `
+    <div class="fd-note"><span>🤖</span><span>${f.note}</span></div>
+    <div class="fd-sec"><h4>${f.s1}</h4><div class="fd-grid">
+      ${field("fdTitleIn", f.title, r.title, { full: true, ai: true })}
+      ${field("fdSector", f.sector, sector, { ro: true })}${field("fdCity", f.city, r.city)}
+      ${field("fdStart", f.start, r.start_date, { type: "date" })}${field("fdEnd", f.end, r.end_date, { type: "date" })}
+      ${field("fdBudget", f.budget, r.budget, { type: "number" })}${field("fdAmount", f.amount, r.requested_amount, { type: "number" })}${est}
+    </div></div>
+    <div class="fd-sec"><h4>${f.s2}</h4><div class="fd-grid">
+      ${field("fdSummary", f.summary, r.summary, { full: true, area: true, ai: true })}
+      ${field("fdObj", f.objectives, (r.objectives || []).join("\n"), { full: true, area: true, ai: true })}
+      ${field("fdImpact", f.impact, r.impact, { full: true, area: true, ai: true })}
+    </div></div>
+    <div class="fd-sec"><h4>${f.s3}</h4>
+      <div class="fd-prog"><span id="fdProg"></span><i><b id="fdBar"></b></i></div>
+      ${r.checklist.map((c) => `<label class="fd-ck" data-ck="${esc(c.id)}"><input type="checkbox" value="${esc(c.id)}"><span>${esc(c.text)}</span>
+        <span class="tag ${c.due ? "due" : ""}">${c.due ? f.due.replace("{d}", fmtDate(c.due)) : c.kind === "permit" ? f.permit : f.doc}</span></label>`).join("")}
+      <p class="text-xs text-muted mt-2 leading-5">${f.ckNote}</p>
+    </div>
+    <div class="fd-act"><small id="fdLeft"></small><div class="flex gap-2">
+      <button type="button" class="btn" data-close>${f.later}</button>
+      <button type="button" class="btn btn-primary" id="fdSubmit" disabled>${f.submit}</button></div></div>`;
+  body.querySelectorAll(".fd-ck input").forEach((x) => x.addEventListener("change", fundProgress));
+  $("#fdSubmit").onclick = submitFund;
+  fundProgress();
+}
+function fundProgress() {
+  const all = $$("#fundBody .fd-ck input"), on = all.filter((x) => x.checked).length, f = T("fd");
+  all.forEach((x) => x.closest(".fd-ck").classList.toggle("on", x.checked));
+  $("#fdProg").textContent = f.prog.replace("{n}", num(on)).replace("{t}", num(all.length));
+  $("#fdBar").style.width = `${all.length ? (on / all.length) * 100 : 0}%`;
+  $("#fdLeft").textContent = on === all.length ? f.ready : f.left.replace("{n}", num(all.length - on));
+  $("#fdSubmit").disabled = on !== all.length;
+}
+async function submitFund() {
+  const v = (id) => $("#" + id).value.trim();
+  const fields = { title: v("fdTitleIn"), sector: v("fdSector"), city: v("fdCity"), start_date: v("fdStart"), end_date: v("fdEnd"),
+    budget: parseInt(v("fdBudget"), 10) || null, requested_amount: parseInt(v("fdAmount"), 10) || 0,
+    summary: v("fdSummary"), objectives: v("fdObj").split("\n").map((x) => x.trim()).filter(Boolean), impact: v("fdImpact") };
+  const checked = $$("#fundBody .fd-ck input:checked").map((x) => x.value);
+  const r = await api(`/api/sessions/${S.session_id}/funding-request`, { fields, checked }, T("fd.sending"));
+  if (!r) return;
+  S = r; FD = { ...FD, submitted: r.funding_request }; renderFundDone(r.funding_request); $("#fundModal").scrollTop = 0;
+  bubble("bot", `${esc(T("fd.chat").replace("{ref}", r.funding_request.ref))}<br><button type="button" class="fund-btn" data-fund>${T("fd.view")}</button>`);
+}
+function renderFundDone(q) {
+  const f = T("fd"), x = q.fields || {};
+  $("#fundBody").innerHTML = `
+    <div class="fd-ok"><div class="big">✓</div><h3 class="text-lg font-bold">${f.done}</h3>
+      <p class="text-sm text-muted mt-1">${f.ref}: <b class="text-ink font-mono" dir="ltr">${esc(q.ref)}</b> · ${f.date}: <b class="text-ink">${esc(fmtDate(q.submitted_at))}</b></p></div>
+    <dl class="fd-sum">
+      <dt>${f.title}</dt><dd dir="auto">${esc(x.title)}</dd><dt>${f.sector}</dt><dd>${esc(x.sector)}</dd>
+      <dt>${f.city}</dt><dd>${esc(x.city || "—")}</dd><dt>${f.start}</dt><dd>${x.start_date ? esc(fmtDate(x.start_date)) : "—"}</dd>
+      <dt>${f.end}</dt><dd>${x.end_date ? esc(fmtDate(x.end_date)) : "—"}</dd><dt>${f.budget}</dt><dd>${x.budget ? sar(x.budget) : "—"}</dd>
+      <dt>${f.amount}</dt><dd>${sar(x.requested_amount)}</dd>
+      <dt>${f.summary}</dt><dd class="font-normal leading-6" dir="auto">${esc(x.summary)}</dd>
+      <dt>${f.objectives}</dt><dd class="font-normal leading-6" dir="auto">${(x.objectives || []).map((o) => "• " + esc(o)).join("<br>")}</dd>
+      <dt>${f.impact}</dt><dd class="font-normal leading-6" dir="auto">${esc(x.impact)}</dd>
+      <dt>${f.s3}</dt><dd>✓ ${f.prog.replace("{n}", num(q.checked.length)).replace("{t}", num(q.checked.length))}</dd>
+    </dl>
+    <div class="fd-note mt-5"><span>ℹ️</span><span>${f.demo}</span></div>
+    <div class="fd-act no-print"><span></span><div class="flex gap-2"><button type="button" class="btn" data-close>${f.close}</button>
+      <button type="button" class="btn btn-primary" data-fund-print>${f.print}</button></div></div>`;
+}
+window.addEventListener("afterprint", () => document.body.classList.remove("fund-open"));
+
 // ---------------------------------------------------------------- modal plumbing (X / Escape / backdrop)
 let lastFocus = null;
 function openModal(sel) {
@@ -1204,6 +1313,8 @@ document.addEventListener("click", async (e) => {
   if (!e.target.closest(".pin-q, .pin-results")) $$(".pin-results").forEach((b) => (b.hidden = true));
   const t = e.target.closest("button"); if (!t || t.disabled) return;
   const host = t.closest("[data-pinhost]");
+  if (t.dataset.fund !== undefined) return openFund();
+  if (t.dataset.fundPrint !== undefined) { document.body.classList.add("fund-open"); window.print(); return; }
   if (t.dataset.q) {
     if (!S) { $("#input").value = t.dataset.q + " "; $("#input").focus(); } else send(t.dataset.q);
   } else if (t.dataset.demo) {
