@@ -27,7 +27,7 @@ const I18N = {
           wi: "أعيد الحساب…", conc: "أطبّق التنازل وأعيد البناء…", reject: "العضو اعتذر… أبدّله بالبديل",
           card: "أحدّث التواريخ وأعيد حساب الجدول والفريق والمواعيد الحرجة…" },
     health: { ok: "● النظام جاهز", cold: "● النماذج غير محمّلة", nollm: " · بدون LLM", down: "● الخادم غير متصل", checking: "… جارِ الفحص" },
-    FIELDS: { sector: "المجال", stage: "المرحلة", budget: "الميزانية", city: "المدينة", start_date: "تاريخ البدء", deadline: "التسليم",
+    FIELDS: { sector: "المجال", fund_fit: "الملاءمة للصندوق", stage: "المرحلة", budget: "الميزانية", funding: "التمويل", city: "المدينة", start_date: "تاريخ البدء", deadline: "التسليم",
               show_date: "تاريخ يوم العرض الرسمي", style: "طابع العمل" },
     dl: { empty: "تظهر هنا تلقائياً المواعيد الحرجة (التصاريح، توفر الفريق، يوم العرض) بمجرد تحديد التواريخ والفريق.", n: "{n} حرجة",
           kind: { availability: "توفر الفريق", permit: "تصريح", show: "يوم العرض" } },
@@ -39,6 +39,8 @@ const I18N = {
     editHint: "✎ قابل للتعديل",
     SECTORS: { film: "إنتاج أفلام", fashion: "أزياء", heritage: "تراث ومعارض" },
     STAGES: { planning: "تخطيط", pre_production: "ما قبل الإنتاج", design: "التصميم" },
+    FIT: { fit: "مناسب مبدئياً", partial: "مناسب جزئياً", unfit: "غير مناسب" },
+    FUNDING: { requested: "طلب تمويل", not_needed: "لا يحتاج تمويل", undecided: "لم يحدد" },
     PHASES: { pre_production: "ما قبل الإنتاج", production: "الإنتاج", post_production: "ما بعد الإنتاج", distribution: "التوزيع",
       design: "التصميم", show: "العرض", marketing: "التسويق", research: "البحث", build: "التنفيذ", operation: "التشغيل" },
     STATUS: { clarifying: "محادثة", needs_review: "مراجعة الاحتياجات", built: "الفريق جاهز", infeasible: "غير ممكن حالياً" },
@@ -93,7 +95,7 @@ const I18N = {
           wi: "Recalculating…", conc: "Applying the concession and rebuilding…", reject: "Member declined… swapping in the backup",
           card: "Updating dates and recalculating schedule, team and critical deadlines…" },
     health: { ok: "● System ready", cold: "● Models not loaded", nollm: " · no LLM", down: "● Server offline", checking: "… checking" },
-    FIELDS: { sector: "Sector", stage: "Stage", budget: "Budget", city: "City", start_date: "Start date", deadline: "Deadline",
+    FIELDS: { sector: "Sector", fund_fit: "Fund fit", stage: "Stage", budget: "Budget", funding: "Funding", city: "City", start_date: "Start date", deadline: "Deadline",
               show_date: "Official show / launch date", style: "Work style" },
     dl: { empty: "Critical deadlines (permits, team availability, show day) appear here automatically once dates and the team are set.", n: "{n} critical",
           kind: { availability: "Team availability", permit: "Permit", show: "Show day" } },
@@ -105,6 +107,8 @@ const I18N = {
     editHint: "✎ Editable",
     SECTORS: { film: "Film production", fashion: "Fashion", heritage: "Heritage & exhibitions" },
     STAGES: { planning: "Planning", pre_production: "Pre-production", design: "Design" },
+    FIT: { fit: "Likely fit", partial: "Partial fit", unfit: "Not a fit" },
+    FUNDING: { requested: "Funding request", not_needed: "No funding needed", undecided: "Undecided" },
     PHASES: { pre_production: "Pre-production", production: "Production", post_production: "Post-production", distribution: "Distribution",
       design: "Design", show: "Show", marketing: "Marketing", research: "Research", build: "Build", operation: "Operation" },
     STATUS: { clarifying: "Chat", needs_review: "Needs review", built: "Team ready", infeasible: "Not feasible yet" },
@@ -330,6 +334,9 @@ async function send(text) {
 // ================================================================ render
 function render(r) {  // new server state: chat side effects + view
   const prev = S; S = r;
+  // agent notes (preliminary fund-fit read, budget warnings, funding ack) come before the next question
+  if (r.status === "clarifying" || (r.status === "needs_review" && (!prev || prev.status === "clarifying")))
+    (r.notices || []).forEach((n) => bubble("bot", esc(n)));
   if (r.status === "clarifying") {
     if (r.question) bubble("bot", esc(r.question));
     chips(r.quick_replies);
@@ -367,6 +374,7 @@ function renderView(r) {  // pure re-render (also used on language switch)
 const DATE_FIELDS = ["start_date", "deadline", "show_date"];
 function fmtField(k, v) {
   return v == null ? "—" : k === "budget" ? sar(v) : k === "sector" ? tm("SECTORS", v) : k === "stage" ? (T("STAGES")[v] || tm("PHASES", v))
+    : k === "fund_fit" ? (T("FIT")[v] || v) : k === "funding" ? (T("FUNDING")[v] || v)
     : DATE_FIELDS.includes(k) ? fmtDate(v) : v;
 }
 const PILL_CLS = { known: "bg-ok-soft text-ok", assumed: "bg-accent-soft text-accent", missing: "bg-slate-soft text-slate" };

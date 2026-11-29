@@ -83,6 +83,8 @@ class ProjectCard(BaseModel):
     deadline: TrackedField[date] = TrackedField()
     show_date: TrackedField[date] = TrackedField()   # official show / launch day (تاريخ يوم العرض الرسمي)
     style: TrackedField[str] = TrackedField()        # desired work style / vibe (طابع العمل)
+    fund_fit: TrackedField[str] = TrackedField()     # preliminary fit with the Cultural Development Fund: fit|partial|unfit
+    funding: TrackedField[str] = TrackedField()      # requested | not_needed | undecided
     needs: list[Need] = []
 
 

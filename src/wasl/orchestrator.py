@@ -1,5 +1,6 @@
 """Explicit state machine: clarifying -> needs_review -> (built | infeasible). All state lives in SessionState."""
 import uuid
+import logging
 from datetime import date, timedelta
 from typing import Literal
 
@@ -71,6 +72,11 @@ class SessionState(BaseModel):
     events: list[str] = []
     consultation: list[dict] = []           # post-build Advisor chat: {"role": "user"|"assistant", "text": ...}
     advisor_quick_replies: list[str] = []
+    notices: list[str] = []          # assistant messages shown before the next question (fit verdict, acks)
+    budget_estimate: dict = {}       # {"low", "high", "recommended"} SAR, from playbook roles x practitioner prices
+
+
+log = logging.getLogger("wasl.orchestrator")
 
 
 class FlowError(ValueError):
@@ -165,7 +171,12 @@ class Orchestrator:
         return ctx
 
     def _clarify(self, st, text):
-        if agents.clarify(self.llm, st, text, self._today()):
+        try:
+            prs = self.prs
+        except Exception as e:  # no DB yet: the budget estimate falls back to per-role defaults
+            log.warning("practitioners unavailable for the budget estimate: %s", e)
+            prs = {}
+        if agents.clarify(self.llm, st, text, self._today(), prs):
             st.card.needs = agents.requirements(self.llm, st)
             st.status = "needs_review"
             st.events.append("requirements ready for review")
@@ -544,7 +555,8 @@ class Orchestrator:
                "pins": [p.model_dump() for p in st.pins],
                "consultation": st.consultation[-20:], "consultation_count": len(st.consultation),
                "advisor_quick_replies": st.advisor_quick_replies,
-               "style_rationale": st.style_rationale, "deadlines": self.deadlines(st)}
+               "style_rationale": st.style_rationale, "deadlines": self.deadlines(st),
+               "notices": st.notices, "budget_estimate": st.budget_estimate}
         if st.status in ("built", "infeasible"):
             out.update(budget=self.budget(st), overrides=st.overrides.model_dump(), check=st.check,
                        blocking=st.blocking, concessions=[c.model_dump() for c in st.concessions])

@@ -96,11 +96,16 @@ def test_clarifier_unsure_assumed_and_turn_cap():
     o = orch()
     st = o.start("مشروع")  # nothing extractable
     assert st.status == "clarifying" and st.pending_field == "sector" and 2 <= len(st.quick_replies) <= 4
+    assert st.card.fund_fit.status == "known" and st.notices  # the idea gets a preliminary fund-fit read first
     st = o.message(st, "ما أدري")
     assert st.card.sector.status == "assumed" and st.pending_field == "budget"
-    for _ in range(3):
+    assert str(st.budget_estimate["recommended"]) in st.question.replace(",", "")  # grounded expected budget
+    st = o.message(st, "ما أدري")
+    assert st.card.budget.value == st.budget_estimate["recommended"] and st.card.budget.status == "assumed"
+    assert st.pending_field == "funding" and st.quick_replies == [agents.FUNDING_REQ, agents.FUNDING_NO]
+    while st.pending_field != "style" and st.turns < 10:
         st = o.message(st, "همم")
-    assert st.turns == 5 and st.status == "clarifying"  # practical questions capped at 5 turns ...
+    assert st.turns == agents.MAX_TURNS and st.status == "clarifying"  # practical questions are capped ...
     assert st.pending_field == "style" and agents.SUGGEST_STYLE in st.quick_replies  # ... then the final style step
     st = o.message(st, agents.NO_STYLE)
     assert st.status == "needs_review" and st.card.style.value == agents.NO_STYLE_VALUE
@@ -118,10 +123,46 @@ def test_quick_reply_parsed_without_llm():
     assert st.card.budget.value == 100000 and st.card.budget.status == "known" and len(llm.calls) == n
 
 
+def test_fund_fit_unfit_idea_can_be_revised_or_kept():
+    class FitLLM(FakeLLM):
+        def structured(self, system, user, schema, fast=False):
+            if schema is agents.FitOut:
+                bad = "توصيل" in json.loads(user)["project_idea"]
+                return agents.FitOut(verdict="unfit" if bad else "fit", message="غير ثقافي" if bad else "مناسب")
+            return super().structured(system, user, schema, fast)
+
+    o = orch(FitLLM())
+    st = o.start("تطبيق توصيل طلبات")
+    assert st.card.fund_fit.value == "unfit" and st.pending_field == "fit" and st.notices == ["غير ثقافي"]
+    assert st.quick_replies == [agents.FIT_REVISE, agents.FIT_GO] and st.turns == 0
+    st = o.message(st, agents.FIT_REVISE)
+    assert st.pending_field == "idea"
+    st = o.message(st, "فيلم وثائقي عن الحرف في الأحساء")
+    assert st.card.fund_fit.value == "fit" and st.idea.startswith("فيلم") and st.pending_field == "budget"
+    st = o.message(o.start("تطبيق توصيل"), agents.FIT_GO)
+    assert st.pending_field == "sector"  # kept as is: the practical questions continue
+
+
+def test_budget_estimate_accept_and_low_budget_warning():
+    o = orch()
+    st = o.start("فيلم وثائقي في الأحساء")
+    est = st.budget_estimate
+    assert 0 < est["low"] <= est["high"] and est["recommended"] >= est["low"]
+    assert st.quick_replies[0].startswith("أعتمد")
+    st = o.message(st, st.quick_replies[0])
+    assert st.card.budget.value == est["recommended"] and st.card.budget.status == "known"
+    assert st.pending_field == "funding"
+    st = o.message(o.start("فيلم وثائقي في الأحساء"), "أقل من 50 ألف")
+    assert any("أقل من تكلفة الفريق" in n for n in st.notices) or 40000 >= st.budget_estimate["low"]
+
+
 # ---------------------------------------------------------------- unit: requirements
 def test_requirements_fields_and_window_clamp():
     o = orch()
     st = o.start("فيلم وثائقي في الأحساء بميزانية 120 ألف ريال من 2027-01-20 إلى 2027-03-01")
+    assert st.pending_field == "funding"  # budget given -> the funding choice comes next
+    st = o.message(st, agents.FUNDING_REQ)
+    assert st.card.funding.value == "requested" and st.notices
     assert st.status == "clarifying" and st.pending_field == "style"  # all facts given: only the style step left
     st = o.message(st, "عصري بلمسة تراثية")
     assert st.card.style.value == "عصري بلمسة تراثية" and st.style_notes == "عصري بلمسة تراثية"
@@ -135,6 +176,8 @@ def test_requirements_fields_and_window_clamp():
 def test_requirements_playbook_fallback_when_llm_down():
     o = orch(DownLLM())
     st = o.start("معرض تراثي في العلا بميزانية 100 ألف ريال من 2027-02-15 إلى 2027-04-25")
+    st = o.message(st, agents.FUNDING_NO)
+    assert st.card.funding.value == "not_needed"
     st = o.message(st, agents.SUGGEST_STYLE)  # LLM down -> grounded per-sector creative direction
     assert st.card.style.status == "assumed" and st.card.style.value and st.card.style.value in st.style_rationale
     assert st.status == "needs_review" and st.card.needs
@@ -185,6 +228,7 @@ def test_final_check_guard_regenerates_then_falls_back_to_templates():
 def test_whole_flow_runs_with_llm_down():
     o = orch(DownLLM())
     st = o.start("فيلم وثائقي عن الحرف في الأحساء بميزانية 150 ألف ريال من 2027-01-10 إلى 2027-03-25")
+    st = o.message(st, agents.FUNDING_NO)
     st = o.message(st, "ما أدري")  # style: unsure -> a suggested style is assumed
     assert st.status == "needs_review" and st.card.style.status == "assumed"
     st = o.build_team(st)
@@ -214,7 +258,9 @@ def test_api_full_flow(client):
     sid = r["session_id"]
     assert r["status"] == "clarifying" and r["question"] and 2 <= len(r["quick_replies"]) <= 4
     assert r["card"]["sector"] == {"value": "film", "status": "known"}
-    assert r["card"]["budget"] == {"value": 120000, "status": "known"}
+    assert r["card"]["budget"] == {"value": 120000, "status": "known"} and r["notices"]
+    r = client.post(f"/api/sessions/{sid}/message", json={"text": "طلب تمويل"}).json()
+    assert r["card"]["funding"] == {"value": "requested", "status": "known"}
     r = client.post(f"/api/sessions/{sid}/message", json={"text": "ما أدري"}).json()
     assert r["status"] == "needs_review" and r["card"]["deadline"]["status"] == "assumed"
     assert len(r["needs"]) == 4 and all("consequence_if_ignored" in n for n in r["needs"])
