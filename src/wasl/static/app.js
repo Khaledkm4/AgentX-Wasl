@@ -40,7 +40,8 @@ const I18N = {
     editHint: "✎ قابل للتعديل",
     SECTORS: { film: "إنتاج أفلام", fashion: "أزياء", heritage: "تراث ومعارض" },
     STAGES: { planning: "تخطيط", pre_production: "ما قبل الإنتاج", design: "التصميم" },
-    fd: { open: "📝 افتح نموذج طلب التمويل", ld: "أجهّز لك نموذج طلب التمويل…", sending: "أجهّز طلبك…",
+    fd: { open: "📝 افتح نموذج طلب التمويل", after: "ملحوظة: نموذج طلب التمويل يتفعّل بعد ما يخلص بناء الفريق، وبعبّيه لك بالبيانات والفريق.",
+          readyNow: "فريقك جاهز 🎉 تقدر الحين تفتح نموذج طلب التمويل، عبّيته لك بالبيانات والفريق.", team: "الفريق", teamCost: "تكلفة الفريق", ld: "أجهّز لك نموذج طلب التمويل…", sending: "أجهّز طلبك…",
           note: "عبّيت لك النموذج من كلامك وبطاقة المشروع 🤖 راجعه وعدّل اللي تبيه، وبعدها أشّر على التشيك ليست.",
           s1: "بيانات المشروع", s2: "وصف الطلب", s3: "قبل ما ترسل الطلب", ai: "(معبّأ من الوكيل)",
           title: "عنوان المشروع", sector: "المجال", city: "المدينة", start: "تاريخ البدء", end: "تاريخ التسليم",
@@ -130,7 +131,8 @@ const I18N = {
     editHint: "✎ Editable",
     SECTORS: { film: "Film production", fashion: "Fashion", heritage: "Heritage & exhibitions" },
     STAGES: { planning: "Planning", pre_production: "Pre-production", design: "Design" },
-    fd: { open: "📝 Open the funding application", ld: "Preparing your funding application…", sending: "Preparing your application…",
+    fd: { open: "📝 Open the funding application", after: "Note: the funding application opens once the team is built; I'll fill it in with your project details and team.",
+          readyNow: "Your team is ready 🎉 You can now open the funding application — I've filled it in with your details and team.", team: "Team", teamCost: "Team cost", ld: "Preparing your funding application…", sending: "Preparing your application…",
           note: "I filled in the form from our chat and the project card 🤖 Review and edit anything, then tick the checklist.",
           s1: "Project details", s2: "Application text", s3: "Before you submit", ai: "(filled by the agent)",
           title: "Project title", sector: "Sector", city: "City", start: "Start date", end: "Delivery date",
@@ -205,7 +207,7 @@ const I18N = {
     "s2.step": "STEP 2", "s2.title": "Review the needs", "s2.sub": "Needs tree by project phase",
     "wi.title": "What if?", "wi.budget": "Budget", "wi.sar": "SAR", "wi.shift": "Shift schedule", "wi.days": "days", "wi.remote": "Remote work",
     "wi.apply": "Apply", "wi.pin": "📌 Suggest a member", "rp.open": "View & export final report", "rp.bar": "Final report", "rp.print": "Print / Save PDF",
-    "fd.bar": "Funding application — Cultural Development Fund", "tab.timeline": "Timeline", "tab.brief": "Project brief", "card.title": "Project card",
+    "fd.bar": "Funding application — Cultural Development Fund", "fd.btn": "📝 Funding application", "tab.timeline": "Timeline", "tab.brief": "Project brief", "card.title": "Project card",
     "st.known": "✓ Known", "st.assumed": "~ Assumed", "st.missing": "? Missing", "dl.title": "Critical Deadlines",
     "ft.about": "The Cultural Development Fund was founded in 2021 to empower the cultural sector and strengthen its sustainability, in support of Saudi Vision 2030.",
     "ft.who": "Who we are", "ft.services": "Our services", "ft.wasl": "↳ Wasl", "ft.support": "Support", "ft.faq": "FAQ", "ft.privacy": "Privacy policy",
@@ -403,10 +405,10 @@ function render(r) {  // new server state: chat side effects + view
   // agent notes (preliminary fund-fit read, budget warnings, funding ack) come before the next question
   if (r.status === "clarifying" || (r.status === "needs_review" && (!prev || prev.status === "clarifying")))
     (r.notices || []).forEach((n) => bubble("bot", esc(n)));
-  if (prev && prev.card?.funding?.value !== "requested" && r.card?.funding?.value === "requested" && !r.funding_request) {
-    bubble("bot", `<button type="button" class="fund-btn" data-fund>${T("fd.open")}</button>`);
-    setTimeout(() => openFund(), 250);
-  }
+  if (prev && prev.card?.funding?.value !== "requested" && r.card?.funding?.value === "requested" && !r.funding_request)
+    bubble("bot", `<button type="button" class="fund-btn" data-fund>${T("fd.open")}</button><div class="fund-note">${T("fd.after")}</div>`);
+  if (prev && prev.status !== "built" && r.status === "built" && r.card?.funding?.value === "requested" && !r.funding_request)
+    bubble("bot", `${esc(T("fd.readyNow"))}<br><button type="button" class="fund-btn" data-fund>${T("fd.open")}</button>`);
   if (r.status === "clarifying") {
     if (r.question) bubble("bot", esc(r.question));
     chips(r.quick_replies);
@@ -429,6 +431,7 @@ function render(r) {  // new server state: chat side effects + view
   }
   if (r.status === "built" || r.status === "infeasible") PINS = (r.pins || []).map((p) => ({ ...p }));
   renderView(r);
+  syncFundButtons();
 }
 function renderView(r) {  // pure re-render (also used on language switch)
   $("#statusPill").textContent = tm("STATUS", r.status);
@@ -790,6 +793,7 @@ function renderResults(r) {
   }
   const built = r.status === "built";
   $("#openReport").classList.toggle("hidden", !built);
+  $("#openFund").classList.toggle("hidden", !(built && r.card?.funding?.value === "requested"));
   $("#summary").innerHTML = built ? `
     <span class="card px-3 py-2">${T("sum.cost")} <b>${sar(r.total_cost)}</b></span>
     <span class="card px-3 py-2">${T("sum.budget")} <b>${sar(r.budget)}</b></span>
@@ -1189,6 +1193,11 @@ async function openContact(id, focus = "person") {
 
 // ---------------------------------------------------------------- funding application (popup on the same page)
 let FD = null;
+function syncFundButtons() {  // the funding application is available only once the team is built
+  const ready = S?.status === "built";
+  $$("#chat [data-fund]").forEach((b) => { b.disabled = !ready; });
+  $$("#chat .fund-note").forEach((n) => { n.hidden = ready; });
+}
 async function openFund() {
   if (!S) return;
   const r = await api(`/api/sessions/${S.session_id}/funding-draft?lang=${LANG}`, undefined, T("fd.ld"));
@@ -1209,6 +1218,7 @@ function renderFund() {
       ${field("fdSector", f.sector, sector, { ro: true })}${field("fdCity", f.city, r.city)}
       ${field("fdStart", f.start, r.start_date, { type: "date" })}${field("fdEnd", f.end, r.end_date, { type: "date" })}
       ${field("fdBudget", f.budget, r.budget, { type: "number" })}${field("fdAmount", f.amount, r.requested_amount, { type: "number" })}${est}
+      ${(r.team || []).length ? `<div class="fd-full fd-team"><span>${f.team} · ${f.teamCost}: <b>${sar(r.team_cost)}</b></span><div>${r.team.map((m) => `<span class="pill bg-slate-soft text-ink">${esc(m.role)}: ${esc(m.name)}</span>`).join(" ")}</div></div>` : ""}
     </div></div>
     <div class="fd-sec"><h4>${f.s2}</h4><div class="fd-grid">
       ${field("fdSummary", f.summary, r.summary, { full: true, area: true, ai: true })}
@@ -1257,6 +1267,7 @@ function renderFundDone(q) {
       <dt>${f.city}</dt><dd>${esc(x.city || "—")}</dd><dt>${f.start}</dt><dd>${x.start_date ? esc(fmtDate(x.start_date)) : "—"}</dd>
       <dt>${f.end}</dt><dd>${x.end_date ? esc(fmtDate(x.end_date)) : "—"}</dd><dt>${f.budget}</dt><dd>${x.budget ? sar(x.budget) : "—"}</dd>
       <dt>${f.amount}</dt><dd>${sar(x.requested_amount)}</dd>
+      ${(FD?.team || []).length ? `<dt>${f.team}</dt><dd class="font-normal leading-6">${FD.team.map((m) => `${esc(m.role)}: <b>${esc(m.name)}</b>`).join("<br>")}</dd><dt>${f.teamCost}</dt><dd>${sar(FD.team_cost)}</dd>` : ""}
       <dt>${f.summary}</dt><dd class="font-normal leading-6" dir="auto">${esc(x.summary)}</dd>
       <dt>${f.objectives}</dt><dd class="font-normal leading-6" dir="auto">${(x.objectives || []).map((o) => "• " + esc(o)).join("<br>")}</dd>
       <dt>${f.impact}</dt><dd class="font-normal leading-6" dir="auto">${esc(x.impact)}</dd>
@@ -1378,6 +1389,7 @@ $("#wiPinToggle").onclick = async () => {
   const w = $("#pinBoxWIWrap"); w.hidden = !w.hidden; $("#wiPinToggle").setAttribute("aria-expanded", !w.hidden);
   if (!w.hidden) { await loadPrs(); renderPinHost($("#pinBoxWI")); w.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
 };
+$("#openFund").onclick = () => openFund();
 $("#openReport").onclick = () => { renderReport(); openModal("#reportModal"); $("#reportModal").scrollTop = 0; };
 $("#printReport").onclick = () => { document.body.classList.add("report-open"); window.print(); };
 $("#langToggle").onclick = (e) => { e.preventDefault(); setLang(LANG === "ar" ? "en" : "ar"); };

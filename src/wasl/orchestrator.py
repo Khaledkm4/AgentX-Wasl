@@ -381,8 +381,14 @@ class Orchestrator:
             items.append({"id": k, "kind": "doc", "due": None, "text": en_text if en else ar})
         return items
 
+    def _funding_ready(self, st: SessionState):
+        if st.status != "built":
+            raise FlowError("the funding application opens once the team is built" if st.lang == "en"
+                            else "نموذج طلب التمويل يتفعّل بعد ما يخلص بناء الفريق")
+
     def funding_draft(self, st: SessionState) -> dict:
-        """The application form pre-filled by the agent from the conversation and the project card."""
+        """The application form pre-filled by the agent from the conversation, the project card and the built team."""
+        self._funding_ready(st)
         if st.lang not in st.funding_text:
             st.funding_text[st.lang] = agents.funding_draft_text(self.llm, st).model_dump()
         c, txt = st.card, st.funding_text[st.lang]
@@ -394,9 +400,13 @@ class Orchestrator:
                 "end_date": str(c.deadline.value) if c.deadline.value else "",
                 "budget": c.budget.value, "requested_amount": c.budget.value,
                 "budget_estimate": st.budget_estimate, "checklist": self.funding_checklist(st),
+                "team": [{"role": m["role"], "name": m["practitioner"]["name"], "cost": m["estimated_cost"]}
+                         for m in self.view(st).get("team", [])],
+                "team_cost": st.result.team.total_cost if st.result and st.result.team else None,
                 "submitted": st.funding_request}
 
     def submit_funding(self, st: SessionState, fields: dict, checked: list[str]) -> SessionState:
+        self._funding_ready(st)
         need = {i["id"] for i in self.funding_checklist(st)}
         missing = need - set(checked)
         if missing:

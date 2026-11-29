@@ -211,7 +211,10 @@ def reject(sid: str, need_id: str, lang: Lang | None = None):
 @app.get("/api/sessions/{sid}/funding-draft")
 def funding_draft(sid: str, lang: Lang | None = None):
     """Funding application pre-filled by the agent + the pre-submission checklist."""
-    return _orch().funding_draft(_get(sid, lang))
+    try:
+        return _orch().funding_draft(_get(sid, lang))
+    except FlowError as e:
+        raise HTTPException(409, str(e))
 
 
 @app.post("/api/sessions/{sid}/funding-request")

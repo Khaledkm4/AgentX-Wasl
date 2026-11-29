@@ -215,6 +215,10 @@
   .fd .fd-sum { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; font-size:13px; margin-top:16px; text-align:start } .fd .fd-sum dt { color:#6C737F } .fd .fd-sum dd { margin:0; font-weight:600 }
   .fund-btn { display:inline-flex; align-items:center; gap:6px; margin-top:6px; padding:6px 12px; background:#0D121C; color:#fff; font-size:12.5px; font-weight:600 }
   .fund-btn:hover { background:#384250 }
+  .fund-btn:disabled { background:#9DA4AE; cursor:not-allowed }
+  .fund-note { margin-top:6px; font-size:12px; color:#6C737F; line-height:19px }
+  .fd .fd-team { display:flex; flex-direction:column; gap:6px; font-size:12px; color:#4D5761; background:#F9FAFB; border:1px solid #EEF0F3; padding:8px 10px }
+  .fd .fd-team > div { display:flex; flex-wrap:wrap; gap:4px }
   @media (max-width:640px) { .fd .fd-grid { grid-template-columns:1fr } }
 
   /* Contact modal */
@@ -487,6 +491,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div id="summary" class="flex flex-wrap gap-3 text-sm-regular"></div>
         <button id="openReport" class="btn btn-primary hidden"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8M9 9h3"/></svg><span data-i18n="rp.open">عرض وتصدير التقرير النهائي</span></button>
+        <button id="openFund" class="btn hidden"><span data-i18n="fd.btn">📝 طلب التمويل</span></button>
       </div>
       <div id="team" class="grid md:grid-cols-2 gap-4"></div>
       <div class="card" id="extraSec">

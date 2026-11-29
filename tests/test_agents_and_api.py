@@ -388,10 +388,17 @@ def test_api_practitioners_and_build_team_with_pins(monkeypatch):
 
 
 def test_funding_application_draft_checklist_and_submit():
-    o = orch(DownLLM())
+    o = orch(DownLLM(), search=_stub_search)
     st = o.start("فيلم وثائقي عن الحرف في الأحساء بميزانية 150 ألف ريال من 2027-01-10 إلى 2027-03-25")
     st = o.message(st, agents.FUNDING_REQ)
+    with pytest.raises(FlowError):  # opens only once the team is built
+        o.funding_draft(st)
+    while st.status == "clarifying":
+        st = o.message(st, "ما أدري")
+    st = o.build_team(st)
+    assert st.status == "built"
     d = o.funding_draft(st)  # pre-filled by the agent (template when the LLM is down)
+    assert d["team"] and d["team_cost"] == sum(m["cost"] for m in d["team"])
     assert d["title"] and d["summary"] and len(d["objectives"]) >= 2 and d["impact"]
     assert d["budget"] == 150000 and d["requested_amount"] == 150000 and d["city"] == "الأحساء"
     ids = [c["id"] for c in d["checklist"]]
