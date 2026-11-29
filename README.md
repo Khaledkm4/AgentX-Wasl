@@ -19,3 +19,14 @@ cp .env.example .env                               # models + cache paths (enfor
 - `agents.py`: Clarifier, Requirements, Coordinator, Explainer and the deterministic Final Check. Every LLM output is schema-validated, and each agent falls back to heuristics, the playbook, or templates when the LLM is unavailable.
 - `orchestrator.py`: an explicit state machine (`clarifying -> needs_review -> built | infeasible`) over `SessionState`.
 - `api.py`: `/api/health`, `/api/sessions`, `.../message`, `.../build-team`, `.../what-if`, `.../reject/{need_id}`, `.../apply-concession`.
+
+## Deploy
+
+- **Frontend** (Vercel project `wasl`, https://wasl-alpha-weld.vercel.app): redeploys by itself on `git push` to `main`; proxies `/api/*` to `WASL_API_URL`.
+- **Backend** (Vercel project `wasl-api`, built from the `Dockerfile`): the GitHub Action `.github/workflows/deploy-backend.yml` redeploys it when backend files change on `main`. It needs the repository secret `VERCEL_TOKEN` (a Vercel access token for team `a-26d8`); without it the run fails and nothing is deployed. To deploy by hand instead:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\deploy_backend.ps1
+```
+
+It deploys the last commit and then checks `/api/health`; add `-DryRun` to list the files without uploading. It needs the Vercel CLI in `.cache/vercel-cli`, logged in to the team.

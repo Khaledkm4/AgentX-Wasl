@@ -1,0 +1,64 @@
+# Redeploys the backend (Vercel project "wasl-api") when backend files change on main, so it never falls behind the
+# frontend (which Vercel redeploys by itself on every push). Needs the repository secret VERCEL_TOKEN: a Vercel access
+# token for team a-26d8 (Settings > Secrets and variables > Actions). Same steps as scripts/deploy_backend.ps1.
+name: Deploy backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "!src/wasl/static/**"   # UI-only changes: the frontend deploy covers them (a backend deploy clears sessions)
+      - "data/playbooks/**"
+      - "scripts/seed_db.py"
+      - "requirements.txt"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:   # "Run workflow" button in the Actions tab
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend   # one deploy at a time; the newest waiting push wins
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - name: Check the deploy token
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Repository secret VERCEL_TOKEN is missing, so the backend was NOT redeployed."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Stage the backend files
+        run: |
+          stage="$RUNNER_TEMP/wasl-api"
+          mkdir -p "$stage"
+          git archive HEAD -- Dockerfile .dockerignore requirements.txt src scripts data/playbooks | tar -x -C "$stage"
+          echo '{ "$schema": "https://openapi.vercel.sh/vercel.json", "framework": "container" }' > "$stage/vercel.json"
+
+      - name: Deploy to wasl-api (production)
+        run: >
+          npx --yes vercel@68.0.0 deploy --cwd "$RUNNER_TEMP/wasl-api" --project wasl-api --scope a-26d8
+          --prod --yes --token "$VERCEL_TOKEN"
+
+      - name: Check the live backend through the frontend
+        run: |
+          curl -fsS --retry 5 --retry-delay 10 --retry-all-errors --max-time 180 \
+            https://wasl-alpha-weld.vercel.app/api/health | tee health.json
+          jq -e '.status == "ok" and (.langs | index("en") != null)' health.json
