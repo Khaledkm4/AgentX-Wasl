@@ -1208,6 +1208,7 @@ async function openFund() {
 }
 function renderFund() {
   const r = FD, f = T("fd"), body = $("#fundBody");
+  const reqs = r.requirements || r.checklist || [];  // a backend one version behind sends `checklist`
   if (r.submitted || S?.funding_request) return renderFundDone(r.submitted || S.funding_request);
   const field = (id, label, val, o = {}) => `<label class="fd-f ${o.full ? "fd-full" : ""}">${label}${o.ai ? `<span class="fd-ai">${f.ai}</span>` : ""}
     ${o.area ? `<textarea id="${id}" dir="auto">${esc(val ?? "")}</textarea>` : `<input id="${id}" type="${o.type || "text"}" dir="auto" value="${esc(val ?? "")}" ${o.ro ? "readonly" : ""} ${o.type === "number" ? 'min="1" step="1000"' : ""}>`}</label>`;
@@ -1230,9 +1231,9 @@ function renderFund() {
     <div class="fd-sec"><h4>${f.s3}</h4>
       <label class="fd-agree"><input type="checkbox" id="fdAgree"><span>${f.agree.replace("{t}", `<button type="button" class="fd-terms-link" id="fdTermsBtn" aria-expanded="false" aria-controls="fdTerms">${f.terms}</button>`)}</span></label>
       <div id="fdTerms" class="fd-terms" hidden>
-        ${r.requirements.some((c) => c.kind === "permit") ? `<h5>${f.tPermits}</h5><ul>${r.requirements.filter((c) => c.kind === "permit").map((c) => `<li><span>${esc(c.text)}</span>${c.due ? `<span class="tag due">${f.due.replace("{d}", fmtDate(c.due))}</span>` : ""}</li>`).join("")}</ul>` : ""}
-        <h5>${f.tDocs}</h5><ul>${r.requirements.filter((c) => c.kind === "doc").map((c) => `<li><span>${esc(c.text)}</span></li>`).join("")}</ul>
-        <h5>${f.tPledge}</h5><ul>${(r.terms || []).map((t) => `<li><span>${esc(t)}</span></li>`).join("")}</ul>
+        ${reqs.some((c) => c.kind === "permit") ? `<h5>${f.tPermits}</h5><ul>${reqs.filter((c) => c.kind === "permit").map((c) => `<li><span>${esc(c.text)}</span>${c.due ? `<span class="tag due">${f.due.replace("{d}", fmtDate(c.due))}</span>` : ""}</li>`).join("")}</ul>` : ""}
+        <h5>${f.tDocs}</h5><ul>${reqs.filter((c) => c.kind === "doc").map((c) => `<li><span>${esc(c.text)}</span></li>`).join("")}</ul>
+        ${(r.terms || []).length ? `<h5>${f.tPledge}</h5><ul>${r.terms.map((t) => `<li><span>${esc(t)}</span></li>`).join("")}</ul>` : ""}
         <p class="text-xs text-muted mt-2 leading-5">${f.ckNote}</p>
       </div>
     </div>
@@ -1260,7 +1261,9 @@ async function submitFund() {
   const fields = { title: v("fdTitleIn"), sector: v("fdSector"), city: v("fdCity"), start_date: v("fdStart"), end_date: v("fdEnd"),
     budget: parseInt(v("fdBudget"), 10) || null, requested_amount: parseInt(v("fdAmount"), 10) || 0,
     summary: v("fdSummary"), objectives: v("fdObj").split("\n").map((x) => x.trim()).filter(Boolean), impact: v("fdImpact") };
-  const r = await api(`/api/sessions/${S.session_id}/funding-request`, { fields, accepted: $("#fdAgree").checked }, T("fd.sending"));
+  // both fields: current backends read `accepted`, one version behind reads `checked`
+  const accepted = $("#fdAgree").checked, checked = accepted ? (FD.requirements || FD.checklist || []).map((c) => c.id) : [];
+  const r = await api(`/api/sessions/${S.session_id}/funding-request`, { fields, accepted, checked }, T("fd.sending"));
   if (!r) return;
   S = r; FD = { ...FD, submitted: r.funding_request }; renderFundDone(r.funding_request); $("#fundModal").scrollTop = 0;
   bubble("bot", `${esc(T("fd.chat").replace("{ref}", r.funding_request.ref))}<br><button type="button" class="fund-btn" data-fund>${T("fd.view")}</button>`);
