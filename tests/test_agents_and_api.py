@@ -401,16 +401,17 @@ def test_funding_application_draft_checklist_and_submit():
     assert d["team"] and d["team_cost"] == sum(m["cost"] for m in d["team"])
     assert d["title"] and d["summary"] and len(d["objectives"]) >= 2 and d["impact"]
     assert d["budget"] == 150000 and d["requested_amount"] == 150000 and d["city"] == "الأحساء"
-    ids = [c["id"] for c in d["checklist"]]
-    assert any(c["kind"] == "permit" for c in d["checklist"]) and "entity" in ids and "pledge" in ids
+    req = d["requirements"]
+    assert any(c["kind"] == "permit" and c["due"] for c in req) and any(c["id"] == "entity" for c in req) and d["terms"]
     fields = {"title": d["title"], "requested_amount": 120000}
-    with pytest.raises(FlowError):  # the checklist is mandatory
-        o.submit_funding(st, fields, ids[:-1])
+    with pytest.raises(FlowError):  # the terms and conditions must be accepted
+        o.submit_funding(st, fields, False)
     with pytest.raises(FlowError):
-        o.submit_funding(st, {**fields, "requested_amount": 0}, ids)
-    st = o.submit_funding(st, fields, ids)
+        o.submit_funding(st, {**fields, "requested_amount": 0}, True)
+    st = o.submit_funding(st, fields, True)
     q = o.view(st)["funding_request"]
-    assert q["ref"].startswith("CDF-") and q["fields"]["requested_amount"] == 120000 and set(q["checked"]) == set(ids)
+    assert q["ref"].startswith("CDF-") and q["fields"]["requested_amount"] == 120000 and q["accepted_terms"]
     st.lang = "en"
     de = o.funding_draft(st)
-    assert all(not agents.has_ar(c["text"]) for c in de["checklist"]) and not agents.has_ar(de["summary"])
+    assert all(not agents.has_ar(c["text"]) for c in de["requirements"]) and not any(agents.has_ar(t) for t in de["terms"])
+    assert not agents.has_ar(de["summary"])

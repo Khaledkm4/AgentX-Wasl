@@ -42,14 +42,15 @@ const I18N = {
     STAGES: { planning: "تخطيط", pre_production: "ما قبل الإنتاج", design: "التصميم" },
     fd: { open: "📝 افتح نموذج طلب التمويل", after: "ملحوظة: نموذج طلب التمويل يتفعّل بعد ما يخلص بناء الفريق، وبعبّيه لك بالبيانات والفريق.",
           readyNow: "فريقك جاهز 🎉 تقدر الحين تفتح نموذج طلب التمويل، عبّيته لك بالبيانات والفريق.", team: "الفريق", teamCost: "تكلفة الفريق", ld: "أجهّز لك نموذج طلب التمويل…", sending: "أجهّز طلبك…",
-          note: "عبّيت لك النموذج من كلامك وبطاقة المشروع 🤖 راجعه وعدّل اللي تبيه، وبعدها أشّر على التشيك ليست.",
+          note: "عبّيت لك النموذج من كلامك وبطاقة المشروع 🤖 راجعه وعدّل اللي تبيه، وبعدها وافق على الشروط وأرسل.",
           s1: "بيانات المشروع", s2: "وصف الطلب", s3: "قبل ما ترسل الطلب", ai: "(معبّأ من الوكيل)",
           title: "عنوان المشروع", sector: "المجال", city: "المدينة", start: "تاريخ البدء", end: "تاريخ التسليم",
           budget: "الميزانية الإجمالية (ريال)", amount: "المبلغ المطلوب من الصندوق (ريال)", summary: "وصف المشروع",
           objectives: "الأهداف (كل هدف في سطر)", impact: "الأثر المتوقع", est: "تقدير وصل لتكلفة الفريق: {lo} – {hi} ريال",
           permit: "تصريح", doc: "مستند", due: "قبل {d}", prog: "{n} من {t}",
           ckNote: "قائمة مبدئية مبنية على قطاع مشروعك؛ تأكد من الشروط الرسمية في موقع الصندوق قبل التقديم.",
-          left: "باقي {n} بنود في التشيك ليست", ready: "كل شي جاهز ✓", submit: "إرسال الطلب", later: "أكمل لاحقاً",
+          agree: "أقر بأني اطلعت على {t} وأوافق عليها", terms: "الشروط والأحكام", tPermits: "التصاريح المطلوبة", tDocs: "المستندات المطلوبة",
+          tPledge: "بموافقتك تتعهد بـ:", accepted: "✓ وافق على الشروط والأحكام", needAgree: "وافق على الشروط والأحكام عشان تقدر ترسل", ready: "كل شي جاهز ✓", submit: "إرسال الطلب", later: "أكمل لاحقاً",
           done: "تم تجهيز طلب التمويل", ref: "الرقم المرجعي", date: "تاريخ التجهيز",
           demo: "نسخة تجريبية: الطلب ما ينرسل فعلياً للصندوق، احفظه PDF وقدّمه عبر بوابة الصندوق الرسمية.",
           print: "طباعة / حفظ PDF", close: "إغلاق", chat: "✅ جهزت طلب التمويل برقم {ref}. تقدر تفتحه وتطبعه من الزر:", view: "📄 عرض طلب التمويل" },
@@ -133,14 +134,15 @@ const I18N = {
     STAGES: { planning: "Planning", pre_production: "Pre-production", design: "Design" },
     fd: { open: "📝 Open the funding application", after: "Note: the funding application opens once the team is built; I'll fill it in with your project details and team.",
           readyNow: "Your team is ready 🎉 You can now open the funding application — I've filled it in with your details and team.", team: "Team", teamCost: "Team cost", ld: "Preparing your funding application…", sending: "Preparing your application…",
-          note: "I filled in the form from our chat and the project card 🤖 Review and edit anything, then tick the checklist.",
+          note: "I filled in the form from our chat and the project card 🤖 Review and edit anything, then accept the terms and submit.",
           s1: "Project details", s2: "Application text", s3: "Before you submit", ai: "(filled by the agent)",
           title: "Project title", sector: "Sector", city: "City", start: "Start date", end: "Delivery date",
           budget: "Total budget (SAR)", amount: "Amount requested from the fund (SAR)", summary: "Project description",
           objectives: "Objectives (one per line)", impact: "Expected impact", est: "Wasl's team-cost estimate: SAR {lo} – {hi}",
           permit: "Permit", doc: "Document", due: "by {d}", prog: "{n} of {t}",
           ckNote: "A preliminary list based on your project's sector; check the fund's official requirements before applying.",
-          left: "{n} checklist items left", ready: "All set ✓", submit: "Submit application", later: "Finish later",
+          agree: "I have read and accept the {t}", terms: "terms and conditions", tPermits: "Required permits", tDocs: "Required documents",
+          tPledge: "By accepting, you commit to:", accepted: "✓ Terms and conditions accepted", needAgree: "Accept the terms and conditions to submit", ready: "All set ✓", submit: "Submit application", later: "Finish later",
           done: "Funding application ready", ref: "Reference", date: "Prepared on",
           demo: "Demo: the application is not actually sent to the fund. Save it as PDF and submit it through the fund's official portal.",
           print: "Print / save PDF", close: "Close", chat: "✅ Your funding application {ref} is ready. You can open and print it here:", view: "📄 View funding application" },
@@ -1226,33 +1228,39 @@ function renderFund() {
       ${field("fdImpact", f.impact, r.impact, { full: true, area: true, ai: true })}
     </div></div>
     <div class="fd-sec"><h4>${f.s3}</h4>
-      <div class="fd-prog"><span id="fdProg"></span><i><b id="fdBar"></b></i></div>
-      ${r.checklist.map((c) => `<label class="fd-ck" data-ck="${esc(c.id)}"><input type="checkbox" value="${esc(c.id)}"><span>${esc(c.text)}</span>
-        <span class="tag ${c.due ? "due" : ""}">${c.due ? f.due.replace("{d}", fmtDate(c.due)) : c.kind === "permit" ? f.permit : f.doc}</span></label>`).join("")}
-      <p class="text-xs text-muted mt-2 leading-5">${f.ckNote}</p>
+      <label class="fd-agree"><input type="checkbox" id="fdAgree"><span>${f.agree.replace("{t}", `<button type="button" class="fd-terms-link" id="fdTermsBtn" aria-expanded="false" aria-controls="fdTerms">${f.terms}</button>`)}</span></label>
+      <div id="fdTerms" class="fd-terms" hidden>
+        ${r.requirements.some((c) => c.kind === "permit") ? `<h5>${f.tPermits}</h5><ul>${r.requirements.filter((c) => c.kind === "permit").map((c) => `<li><span>${esc(c.text)}</span>${c.due ? `<span class="tag due">${f.due.replace("{d}", fmtDate(c.due))}</span>` : ""}</li>`).join("")}</ul>` : ""}
+        <h5>${f.tDocs}</h5><ul>${r.requirements.filter((c) => c.kind === "doc").map((c) => `<li><span>${esc(c.text)}</span></li>`).join("")}</ul>
+        <h5>${f.tPledge}</h5><ul>${(r.terms || []).map((t) => `<li><span>${esc(t)}</span></li>`).join("")}</ul>
+        <p class="text-xs text-muted mt-2 leading-5">${f.ckNote}</p>
+      </div>
     </div>
     <div class="fd-act"><small id="fdLeft"></small><div class="flex gap-2">
       <button type="button" class="btn" data-close>${f.later}</button>
       <button type="button" class="btn btn-primary" id="fdSubmit" disabled>${f.submit}</button></div></div>`;
-  body.querySelectorAll(".fd-ck input").forEach((x) => x.addEventListener("change", fundProgress));
+  $("#fdAgree").addEventListener("change", fundProgress);
+  $("#fdTermsBtn").addEventListener("click", (e) => {
+    e.preventDefault(); e.stopPropagation();  // open the terms without ticking the checkbox
+    const box = $("#fdTerms"), open = box.hidden;
+    box.hidden = !open; e.currentTarget.setAttribute("aria-expanded", String(open));
+    if (open) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
   $("#fdSubmit").onclick = submitFund;
   fundProgress();
 }
 function fundProgress() {
-  const all = $$("#fundBody .fd-ck input"), on = all.filter((x) => x.checked).length, f = T("fd");
-  all.forEach((x) => x.closest(".fd-ck").classList.toggle("on", x.checked));
-  $("#fdProg").textContent = f.prog.replace("{n}", num(on)).replace("{t}", num(all.length));
-  $("#fdBar").style.width = `${all.length ? (on / all.length) * 100 : 0}%`;
-  $("#fdLeft").textContent = on === all.length ? f.ready : f.left.replace("{n}", num(all.length - on));
-  $("#fdSubmit").disabled = on !== all.length;
+  const ok = $("#fdAgree").checked, f = T("fd");
+  $("#fdAgree").closest(".fd-agree").classList.toggle("on", ok);
+  $("#fdLeft").textContent = ok ? f.ready : f.needAgree;
+  $("#fdSubmit").disabled = !ok;
 }
 async function submitFund() {
   const v = (id) => $("#" + id).value.trim();
   const fields = { title: v("fdTitleIn"), sector: v("fdSector"), city: v("fdCity"), start_date: v("fdStart"), end_date: v("fdEnd"),
     budget: parseInt(v("fdBudget"), 10) || null, requested_amount: parseInt(v("fdAmount"), 10) || 0,
     summary: v("fdSummary"), objectives: v("fdObj").split("\n").map((x) => x.trim()).filter(Boolean), impact: v("fdImpact") };
-  const checked = $$("#fundBody .fd-ck input:checked").map((x) => x.value);
-  const r = await api(`/api/sessions/${S.session_id}/funding-request`, { fields, checked }, T("fd.sending"));
+  const r = await api(`/api/sessions/${S.session_id}/funding-request`, { fields, accepted: $("#fdAgree").checked }, T("fd.sending"));
   if (!r) return;
   S = r; FD = { ...FD, submitted: r.funding_request }; renderFundDone(r.funding_request); $("#fundModal").scrollTop = 0;
   bubble("bot", `${esc(T("fd.chat").replace("{ref}", r.funding_request.ref))}<br><button type="button" class="fund-btn" data-fund>${T("fd.view")}</button>`);
@@ -1271,7 +1279,7 @@ function renderFundDone(q) {
       <dt>${f.summary}</dt><dd class="font-normal leading-6" dir="auto">${esc(x.summary)}</dd>
       <dt>${f.objectives}</dt><dd class="font-normal leading-6" dir="auto">${(x.objectives || []).map((o) => "• " + esc(o)).join("<br>")}</dd>
       <dt>${f.impact}</dt><dd class="font-normal leading-6" dir="auto">${esc(x.impact)}</dd>
-      <dt>${f.s3}</dt><dd>✓ ${f.prog.replace("{n}", num(q.checked.length)).replace("{t}", num(q.checked.length))}</dd>
+      <dt>${f.terms}</dt><dd>${f.accepted}</dd>
     </dl>
     <div class="fd-note mt-5"><span>ℹ️</span><span>${f.demo}</span></div>
     <div class="fd-act no-print"><span></span><div class="flex gap-2"><button type="button" class="btn" data-close>${f.close}</button>

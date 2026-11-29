@@ -362,8 +362,8 @@ class Orchestrator:
                                  st.overrides.shift_days, members)
 
     # ---------- funding application (Cultural Development Fund) ----------
-    def funding_checklist(self, st: SessionState) -> list[dict]:
-        """Preliminary pre-submission checklist: the sector's permits (with their deadlines) + standard documents."""
+    def funding_requirements(self, st: SessionState) -> list[dict]:
+        """What the funding requires (shown under the terms): the sector's permits (with deadlines) + standard documents."""
         en, c, items = st.lang == "en", st.card, []
         permits = [a for a in self.deadlines(st) if a.get("kind") == "permit"]
         if not permits and c.sector.value:
@@ -374,9 +374,7 @@ class Orchestrator:
             if en:
                 m = re.search(r"[“\"]([^”\"]+)[”\"]", a.get("en") or "")
                 name = m.group(1) if m else tr(name, "en")
-            items.append({"id": f"permit{i}", "kind": "permit", "due": a.get("date"),
-                          "text": (f"Obtained, or started the process for: {name}" if en
-                                   else f"استخرجت «{name}» أو بدأت إجراءاته")})
+            items.append({"id": f"permit{i}", "kind": "permit", "due": a.get("date"), "text": name})
         for k, ar, en_text in agents.FUNDING_DOCS:
             items.append({"id": k, "kind": "doc", "due": None, "text": en_text if en else ar})
         return items
@@ -399,24 +397,23 @@ class Orchestrator:
                 "start_date": str(c.start_date.value) if c.start_date.value else "",
                 "end_date": str(c.deadline.value) if c.deadline.value else "",
                 "budget": c.budget.value, "requested_amount": c.budget.value,
-                "budget_estimate": st.budget_estimate, "checklist": self.funding_checklist(st),
+                "budget_estimate": st.budget_estimate, "requirements": self.funding_requirements(st),
+                "terms": [en_t if st.lang == "en" else ar_t for ar_t, en_t in agents.FUNDING_TERMS],
                 "team": [{"role": m["role"], "name": m["practitioner"]["name"], "cost": m["estimated_cost"]}
                          for m in self.view(st).get("team", [])],
                 "team_cost": st.result.team.total_cost if st.result and st.result.team else None,
                 "submitted": st.funding_request}
 
-    def submit_funding(self, st: SessionState, fields: dict, checked: list[str]) -> SessionState:
+    def submit_funding(self, st: SessionState, fields: dict, accepted: bool) -> SessionState:
         self._funding_ready(st)
-        need = {i["id"] for i in self.funding_checklist(st)}
-        missing = need - set(checked)
-        if missing:
-            raise FlowError("complete the checklist before submitting" if st.lang == "en"
-                            else "كمّل التشيك ليست قبل إرسال الطلب")
+        if not accepted:
+            raise FlowError("accept the terms and conditions before submitting" if st.lang == "en"
+                            else "وافق على الشروط والأحكام قبل إرسال الطلب")
         amount = fields.get("requested_amount")
         if not isinstance(amount, (int, float)) or amount <= 0:
             raise FlowError("enter the requested amount" if st.lang == "en" else "اكتب المبلغ المطلوب")
         st.funding_request = {"ref": f"CDF-{st.id[:6].upper()}-{len(st.events) + 1:03d}",
-                              "submitted_at": str(self._today()), "fields": fields, "checked": sorted(need)}
+                              "submitted_at": str(self._today()), "fields": fields, "accepted_terms": True}
         if st.card.funding.value != "requested":
             st.card.funding = TrackedField(value="requested", status="known")
         st.events.append("funding application prepared")

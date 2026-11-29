@@ -104,7 +104,7 @@ class CardEditIn(BaseModel):
 class FundingIn(BaseModel):
     lang: Lang | None = None
     fields: dict
-    checked: list[str] = []
+    accepted: bool = False   # terms and conditions checkbox
 
 
 class ConcessionIn(BaseModel):
@@ -219,7 +219,7 @@ def funding_draft(sid: str, lang: Lang | None = None):
 
 @app.post("/api/sessions/{sid}/funding-request")
 def funding_request(sid: str, body: FundingIn):
-    return _run(_orch().submit_funding, _get(sid, body.lang), body.fields, body.checked)
+    return _run(_orch().submit_funding, _get(sid, body.lang), body.fields, body.accepted)
 
 
 @app.post("/api/sessions/{sid}/apply-concession")

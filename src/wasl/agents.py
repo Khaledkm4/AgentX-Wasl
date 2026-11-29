@@ -746,8 +746,16 @@ FUNDING_DOCS = [
     ("budget", "تفصيل الميزانية مع عروض أسعار للأدوار الرئيسية", "A budget breakdown with quotes for the key roles"),
     ("timeline", "جدول زمني للمشروع بمراحله ومواعيده", "A project timeline with its phases and dates"),
     ("portfolio", "ملف أعمال سابقة لك أو لفريق العمل", "A portfolio of previous work by you or the team"),
-    ("pledge", "أقر بصحة البيانات وأنها تخص مشروعاً ثقافياً قائماً على أرض المملكة",
-     "I confirm the information is accurate and relates to a cultural project in Saudi Arabia"),
+]
+FUNDING_TERMS = [  # shown under "terms and conditions"; accepted with one checkbox
+    ("صحة البيانات وأنها تخص مشروعاً ثقافياً يُنفذ داخل المملكة.",
+     "The information is accurate and relates to a cultural project delivered in Saudi Arabia."),
+    ("استخدام مبلغ التمويل للمشروع وبنوده المذكورة في الطلب فقط.",
+     "Funding is used only for this project and the items stated in the application."),
+    ("استخراج التصاريح المطلوبة قبل مواعيدها وتقديم ما يثبت ذلك عند الطلب.",
+     "Required permits are obtained before their deadlines, with proof on request."),
+    ("قرار التمويل للصندوق الثقافي وحده، وهذا النموذج لا يعني الموافقة.",
+     "The funding decision rests solely with the Cultural Development Fund; this form is not an approval."),
 ]
 
 
