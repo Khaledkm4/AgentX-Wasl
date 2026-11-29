@@ -25,9 +25,9 @@ PHASES_AR = {"pre_production": "ما قبل الإنتاج", "production": "ال
 PHASES_EN = {"pre_production": "pre-production", "production": "production", "post_production": "post-production",
              "distribution": "distribution", "design": "design", "show": "show", "marketing": "marketing",
              "research": "research", "build": "build", "operation": "operation"}
-CORE = ["sector", "budget", "city", "deadline"]
-ASK_ORDER = ["sector", "budget", "city", "deadline", "start_date"]
-MAX_TURNS = 5
+CORE = ["sector", "budget", "funding", "city", "deadline"]
+ASK_ORDER = ["sector", "budget", "funding", "city", "deadline", "start_date"]
+MAX_TURNS = 6  # practical questions only; the idea / fund-fit exchange is not counted
 UNSURE = ("ما أدري", "ما ادري", "مدري", "ماادري", "لا أعرف", "لا اعرف", "ما أعرف", "ما اعرف", "مو متأكد",
           "غير متأكد", "مو عارف", "أي شي", "اي شي", "على راحتك", "انت اختار", "أنت اختار",
           "i don't know", "i dont know", "don't know", "dont know", "not sure", "no idea", "unsure", "you choose",
@@ -270,8 +270,12 @@ def _quick_value(field: str, text: str, card: ProjectCard, today: date):
     return tab.get(t, tab.get(t.lower()))
 
 
-def default_for(field: str, card: ProjectCard, idea: str, today: date):
+def default_for(field: str, card: ProjectCard, idea: str, today: date, est: dict | None = None):
     start = card.start_date.value or today + timedelta(30)
+    if field == "budget" and est:
+        return est["recommended"]
+    if field == "funding":
+        return "undecided"
     if field == "sector":
         return heuristic_extract(idea).sector or "film"
     if field == "budget":
@@ -407,52 +411,249 @@ def relocalize_question(st):
     f, lang = st.pending_field, lang_of(st)
     if f == STYLE_FIELD:
         st.question, st.quick_replies = style_prompt(lang)
+    elif f == "budget" and st.budget_estimate:
+        st.question, st.quick_replies = budget_question(st.budget_estimate, lang)
+    elif f in (FIT_FIELD, IDEA_FIELD, FUNDING_FIELD):
+        st.question, st.quick_replies = intake_prompt(f, lang)
     elif f in QUESTIONS:
         st.question, st.quick_replies = question_for(f, lang)
 
 
-def clarify(llm, st, message: str, today: date) -> bool:
-    """One Clarifier turn. Mutates st (card, pending_field, question, quick_replies). Returns True when intake is done.
-    The last step (after the practical constraints) always asks for the desired work style unless it is known."""
-    st.turns += 1
-    st.history.append({"role": "user", "text": message})
-    card, f, out = st.card, st.pending_field, None
-    if f == STYLE_FIELD:
-        _style_turn(llm, st, message)
-        st.pending_field, st.question, st.quick_replies = None, None, []
-        return True
-    quick = _quick_value(f, message, card, today) if f else None
-    if f and quick is not None:
-        _set(card, f, quick, "known")
-    elif f and is_unsure(message):
-        _set(card, f, default_for(f, card, st.idea, today), "assumed")
-    else:
-        nxt = f or next((x for x in ASK_ORDER if getattr(card, x).status == "missing"), None)
-        try:
-            out = llm.structured(CLARIFIER_SYS + _lang_rule(lang_of(st)), _j({
-                "today": today, "project_idea": st.idea, "style_notes": st.style_notes, "history": st.history[-6:],
-                "current_card": card.model_dump(mode="json", exclude={"needs"}), "latest_message": message,
-                "ask_field": nxt, "lang": lang_of(st)}), ClarifierOut, fast=True)
-            ex = out.extracted
-        except LLMError as e:
-            log.warning("clarifier LLM failed, using heuristics: %s", e)
-            ex = heuristic_extract(message)
-        if ex.sector is None or not ex.secondary_sectors:  # keyword backstop: never ask for a sector we can see
-            h = heuristic_extract(message)
-            if ex.sector is None and card.sector.status == "missing":
-                ex.sector = h.sector
-            ex.secondary_sectors = list(ex.secondary_sectors) or [s for s in h.secondary_sectors if s != ex.sector]
-        _merge(card, ex)
-        for a in ex.assumed:
-            if a in ASK_ORDER and getattr(card, a).status == "missing":
-                _set(card, a, default_for(a, card, st.idea, today), "assumed")
+# ---------------------------------------------------------------- 1c. fund fit, budget estimate, funding
+FIT_FIELD, IDEA_FIELD, FUNDING_FIELD = "fit", "idea", "funding"
+FIT_GO, FIT_REVISE = "نكمل كذا", "أعدّل الفكرة"
+FIT_GO_EN, FIT_REVISE_EN = "Continue as is", "Revise the idea"
+FIT_QUESTION = "تبي تعدّل الفكرة عشان تقرب من مجالات الصندوق، ولا نكمل عليها كذا؟"
+FIT_QUESTION_EN = "Would you like to revise the idea to bring it closer to the fund's sectors, or continue with it as is?"
+REVISE_QUESTION = "تمام، اكتب لي فكرتك بعد التعديل 👇"
+REVISE_QUESTION_EN = "Sure — type your revised idea below 👇"
+FUNDING_REQ, FUNDING_NO = "طلب تمويل", "لا أحتاج تمويل"
+FUNDING_REQ_EN, FUNDING_NO_EN = "Request funding", "No funding needed"
+FUNDING_QUESTION = "تمام 👍 هل تبي تقدّم طلب تمويل من الصندوق الثقافي لهالمشروع، ولا التمويل متوفر عندك؟"
+FUNDING_QUESTION_EN = ("Great 👍 Do you want to apply to the Cultural Development Fund for funding for this project, "
+                       "or do you already have the funding?")
+FUNDING_ACK = {"requested": "ممتاز، سجّلت إن مشروعك بيحتاج طلب تمويل من الصندوق 📝 بعد ما نبني الفريق أقدر أساعدك تجهز ملف الطلب.",
+               "not_needed": "تمام، سجّلت إن التمويل متوفر عندك."}
+FUNDING_ACK_EN = {"requested": "Great, I've noted that your project will need a funding request from the fund 📝 Once the "
+                               "team is built I can help you prepare the application.",
+                  "not_needed": "Got it, I've noted that you already have the funding."}
+CDF_SECTORS = ["الأفلام", "الأزياء", "التراث", "المتاحف", "المسرح والفنون الأدائية", "الموسيقى", "الفنون البصرية",
+               "الأدب والنشر والترجمة", "المكتبات", "العمارة والتصميم", "فنون الطهي", "المهرجانات والفعاليات الثقافية",
+               "اللغة والترجمة", "المواقع الثقافية والأثرية"]
+CDF_SECTORS_EN = {"الأفلام": "Film", "الأزياء": "Fashion", "التراث": "Heritage", "المتاحف": "Museums",
+                  "المسرح والفنون الأدائية": "Theatre & performing arts", "الموسيقى": "Music",
+                  "الفنون البصرية": "Visual arts", "الأدب والنشر والترجمة": "Literature, publishing & translation",
+                  "المكتبات": "Libraries", "العمارة والتصميم": "Architecture & design", "فنون الطهي": "Culinary arts",
+                  "المهرجانات والفعاليات الثقافية": "Festivals & cultural events", "اللغة والترجمة": "Language & translation",
+                  "المواقع الثقافية والأثرية": "Cultural & archaeological sites"}
+_CULTURE_KW = {"الموسيقى": ("موسيق", "أغني", "اغني", "عزف", "حفلة", "music", "concert", "song", "band"),
+               "المسرح والفنون الأدائية": ("مسرح", "أداء", "رقص", "theatre", "theater", "dance", "performance"),
+               "الفنون البصرية": ("لوحات", "رسم", "فن تشكيلي", "نحت", "فنون بصرية", "painting", "sculpture",
+                                  "visual art", "gallery"),
+               "الأدب والنشر والترجمة": ("كتاب", "رواية", "نشر", "شعر", "ترجمة", "book", "novel", "poetry",
+                                         "publishing", "translation"),
+               "المكتبات": ("مكتبة", "library"), "العمارة والتصميم": ("عمارة", "معماري", "تصميم داخلي", "architecture",
+                                                                  "interior design"),
+               "فنون الطهي": ("طبخ", "طهي", "أكلات", "مطبخ", "culinary", "cooking", "cuisine"),
+               "المهرجانات والفعاليات الثقافية": ("مهرجان", "فعالية ثقافية", "festival", "cultural event")}
+
+
+class FitOut(BaseModel):
+    verdict: Literal["fit", "partial", "unfit"]
+    cdf_sector: str = ""                    # closest cultural sector, Arabic canonical name
+    message: str = Field(min_length=5)     # 1-2 warm sentences addressed to the entrepreneur, in the UI language
+
+
+FIT_SYS = """You screen project ideas for Wasl (وصل), a team builder for projects supported by the Saudi Cultural
+Development Fund (الصندوق الثقافي). Judge whether the idea is a CULTURAL project the fund could plausibly support.
+The fund's cultural sectors: """ + "، ".join(CDF_SECTORS) + """.
+- verdict "fit": clearly a cultural project in one of these sectors.
+- "partial": cultural but vague, or mainly commercial with a cultural angle that should be strengthened.
+- "unfit": not a cultural project (e.g. a delivery app, a generic restaurant, real estate).
+`cdf_sector`: the closest sector name from the list (Arabic, exactly as listed), or "" if none.
+`message`: 1-2 short, warm sentences: your preliminary read and why; for partial/unfit, one concrete suggestion that
+would bring it closer to the fund. Say it is a preliminary read, not the fund's decision. Never promise funding.
+No lists. When `lang` is "ar", write `message` in Saudi Arabic with no English; when `lang` is "en", write it in
+English only."""
+
+
+def intake_prompt(field: str, lang: str) -> tuple[str, list[str]]:
+    """The fixed question + chips of the fund-fit / revised-idea / funding steps, in the UI language."""
+    en = lang == "en"
+    if field == FIT_FIELD:
+        return (FIT_QUESTION_EN, [FIT_REVISE_EN, FIT_GO_EN]) if en else (FIT_QUESTION, [FIT_REVISE, FIT_GO])
+    if field == IDEA_FIELD:
+        return (REVISE_QUESTION_EN if en else REVISE_QUESTION), []
+    return (FUNDING_QUESTION_EN, [FUNDING_REQ_EN, FUNDING_NO_EN]) if en else (FUNDING_QUESTION, [FUNDING_REQ, FUNDING_NO])
+
+
+def _fit_fallback(idea: str, lang: str) -> FitOut:
+    en = lang == "en"
+    sec = heuristic_extract(idea).sector
+    if sec:
+        name = {"film": "الأفلام", "fashion": "الأزياء", "heritage": "التراث"}[sec]
+        msg = (f"My preliminary read: your idea falls under the {CDF_SECTORS_EN[name]} sector, one of the sectors the "
+               "Cultural Development Fund supports 👌") if en else \
+            f"قراءتي المبدئية: فكرتك تندرج تحت قطاع {name}، وهو من القطاعات اللي يدعمها الصندوق الثقافي 👌"
+        return FitOut(verdict="fit", cdf_sector=name, message=msg)
+    low = idea.lower()
+    other = next((n for n, ws in _CULTURE_KW.items() if any(w in low for w in ws)), None)
+    if other:
+        msg = (f"My preliminary read: your idea is close to the {CDF_SECTORS_EN[other]} sector, which the fund supports, "
+               "but Wasl currently builds teams for film, fashion and heritage, so we'll bring it to the closest of "
+               "those.") if en else \
+            (f"قراءتي المبدئية: فكرتك قريبة من قطاع {other} اللي يدعمه الصندوق، بس وصل حالياً يبني فرق "
+             "الأفلام والأزياء والتراث، فبنقرّبها لأقرب مجال منها.")
+        return FitOut(verdict="partial", cdf_sector=other, message=msg)
+    msg = ("My preliminary read: the cultural field of the idea isn't clear enough yet, so I'll ask you a few "
+           "questions to pin it down.") if en else \
+        "قراءتي المبدئية: ما اتضح لي المجال الثقافي للفكرة بشكل كافي، فبسألك كم سؤال عشان نحددها صح."
+    return FitOut(verdict="partial", message=msg)
+
+
+def fit_check(llm, idea: str, lang: str = "ar") -> FitOut:
+    try:
+        out = llm.structured(FIT_SYS + _lang_rule(lang), _j({"project_idea": idea, "lang": lang}), FitOut, fast=True)
+        if not out.message.strip():
+            raise LLMError("empty fit message")
+        if lang == "en" and has_ar(out.message):
+            raise LLMError("fit message not in English")
+        return out
+    except Exception as e:  # provider/stub failure -> keyword read, never blocks the flow
+        log.warning("fit check LLM failed, using keywords: %s", e)
+    return _fit_fallback(idea, lang)
+
+
+def _price_band(role: str, sector: str, prs: dict) -> tuple[float, float]:
+    key = role.split()[:2]
+    hits = [p for p in prs.values() if sector in p.sectors and all(w in " ".join(p.specialties) for w in key)]
+    if not hits:
+        return 12000.0, 20000.0
+    return sum(p.price_min for p in hits) / len(hits), sum(p.price_max for p in hits) / len(hits)
+
+
+def estimate_budget(card: ProjectCard, prs: dict) -> dict:
+    """Grounded expected budget: the playbook's core roles priced at the average fee range of matching practitioners,
+    plus ~15% for operations and contingency."""
+    sector = card.sector.value or "film"
+    roles = [(r["role"], sector) for r in load_playbook(sector).get("typical_roles", []) if r["importance"] >= 0.6]
+    for s in card.secondary_sectors:  # hybrid projects usually add one specialist from the other sector
+        top = sorted(load_playbook(s).get("typical_roles", []), key=lambda r: -r["importance"])[:1]
+        roles += [(r["role"], s) for r in top if r["role"] not in {x for x, _ in roles}]
+    lo = hi = 0.0
+    for role, sec in roles:
+        a, b = _price_band(role, sec, prs or {})
+        lo, hi = lo + a, hi + b
+    r5 = lambda x: int(max(5000, round(x / 5000) * 5000))  # noqa: E731
+    return {"low": r5(lo), "high": r5(hi), "recommended": r5((lo + hi) / 2 * 1.15), "roles": len(roles)}
+
+
+def budget_question(est: dict, lang: str = "ar") -> tuple[str, list[str]]:
+    if lang == "en":
+        q = (f"Based on your idea and the kind of team it needs (about {est['roles']} core roles), I expect the team to "
+             f"cost between SAR {est['low']:,} and SAR {est['high']:,}; with a margin for operations and contingency I "
+             f"suggest a budget of about SAR {est['recommended']:,} 💡 What budget do you have in mind?")
+        return q, [f"Use the suggestion (SAR {est['recommended']:,})", "Under 50k", "Around 100k", "150k or more"]
+    q = (f"حسب فكرتك ونوع الفريق اللي يحتاجه (حوالي {est['roles']} أدوار أساسية)، أتوقع تكلفة الفريق بين "
+         f"{est['low']:,} و {est['high']:,} ريال، ومع هامش للتشغيل والطوارئ أقترح ميزانية حوالي "
+         f"{est['recommended']:,} ريال 💡 كم الميزانية اللي في بالك؟")
+    return q, [f"أعتمد المقترح ({est['recommended']:,} ريال)", "أقل من 50 ألف", "حوالي 100 ألف", "150 ألف أو أكثر"]
+
+
+def _accepts_estimate(t: str) -> bool:
+    low = t.lower()
+    return any(w in t for w in ("أعتمد", "اعتمد", "المقترح", "التقدير", "نفس اللي قلت", "موافق")) or \
+        any(w in low for w in ("use the suggestion", "suggested", "recommended", "your estimate", "go with", "accept"))
+
+
+def _funding_value(t: str) -> str | None:
+    t, low = t.strip(), t.strip().lower()
+    if t in (FUNDING_NO, FUNDING_NO_EN) or any(w in t for w in ("لا أحتاج", "لا احتاج", "ما أحتاج", "ما احتاج", "متوفر",
+                                                                "ممول", "عندي تمويل")) \
+            or any(w in low for w in ("no funding", "don't need", "dont need", "not needed", "self-funded",
+                                      "self funded", "already have", "have the funding", "funded already")):
+        return "not_needed"
+    if t in (FUNDING_REQ, FUNDING_REQ_EN) or any(w in t for w in ("تمويل", "أبي دعم", "ابي دعم", "نعم", "ايه", "إيه", "أكيد")) \
+            or any(w in low for w in ("request", "apply", "funding", "yes", "sure", "need support")):
+        return "requested"
+    return None
+
+
+def _wants_revise(t: str) -> bool:
+    low = t.lower()
+    return t in (FIT_REVISE, FIT_REVISE_EN) or any(w in t for w in ("أعدّل", "اعدل", "أعدل")) or \
+        any(w in low for w in ("revise", "change the idea", "edit the idea", "modify"))
+
+
+def _wants_go(t: str) -> bool:
+    low = t.lower()
+    return t in (FIT_GO, FIT_GO_EN) or "نكمل" in t or "كمل" in t or \
+        any(w in low for w in ("continue", "go on", "keep it", "as is", "proceed"))
+
+
+def _ask(st, field: str, q: str, opts: list[str]) -> bool:
+    st.pending_field, st.question, st.quick_replies = field, q, list(opts)
+    st.history.append({"role": "assistant", "text": q})
+    return False
+
+
+def _notice(st, text: str):
+    st.notices.append(text)
+    st.history.append({"role": "assistant", "text": text})
+
+
+def _extract(llm, st, message: str, today: date, ask_field: str | None):
+    card = st.card
+    try:
+        out = llm.structured(CLARIFIER_SYS + _lang_rule(lang_of(st)), _j({
+            "today": today, "project_idea": st.idea, "style_notes": st.style_notes, "history": st.history[-6:],
+            "current_card": card.model_dump(mode="json", exclude={"needs"}), "latest_message": message,
+            "ask_field": ask_field, "lang": lang_of(st)}), ClarifierOut, fast=True)
+        ex = out.extracted
+    except LLMError as e:
+        log.warning("clarifier LLM failed, using heuristics: %s", e)
+        out, ex = None, heuristic_extract(message)
+    if ex.sector is None or not ex.secondary_sectors:  # keyword backstop: never ask for a sector we can see
+        h = heuristic_extract(message)
+        if ex.sector is None and card.sector.status == "missing":
+            ex.sector = h.sector
+        ex.secondary_sectors = list(ex.secondary_sectors) or [s for s in h.secondary_sectors if s != ex.sector]
+    _merge(card, ex)
+    for a in ex.assumed:
+        if a in ASK_ORDER and getattr(card, a).status == "missing":
+            _set(card, a, default_for(a, card, st.idea, today, st.budget_estimate), "assumed")
+    return out
+
+
+def _intake_idea(llm, st, today: date, prs: dict) -> bool:
+    """The entrepreneur explained the idea: preliminary fund-fit read first, then extract whatever facts it states."""
+    fit = fit_check(llm, st.idea, lang_of(st))
+    _set(st.card, "fund_fit", fit.verdict, "known")
+    _notice(st, fit.message.strip())
+    out = _extract(llm, st, st.idea, today, next((x for x in ASK_ORDER if getattr(st.card, x).status == "missing"), None))
+    if fit.verdict == "unfit":
+        return _ask(st, FIT_FIELD, *intake_prompt(FIT_FIELD, lang_of(st)))
+    return _next_step(llm, st, today, prs, out)
+
+
+def _next_step(llm, st, today: date, prs: dict, out) -> bool:
+    card, lang = st.card, lang_of(st)
     if card.deadline.value and card.start_date.value and card.deadline.value <= card.start_date.value:
         _set(card, "deadline", card.start_date.value + timedelta(90), "assumed")
-
+    if card.sector.value and not st.budget_estimate:
+        st.budget_estimate = estimate_budget(card, prs)
+    est, bud = st.budget_estimate, card.budget
+    if est and bud.status == "known" and bud.value and bud.value < est["low"] and not est.get("warned"):
+        est["warned"] = True
+        _notice(st, (f"A quick heads-up: your budget (SAR {bud.value:,}) is below the expected team cost for this kind "
+                     f"of project (SAR {est['low']:,} - {est['high']:,}), so we may need to trim roles or adjust the "
+                     "schedule.") if lang == "en" else
+                (f"تنبيه بسيط: ميزانيتك ({bud.value:,} ريال) أقل من تكلفة الفريق المتوقعة لهالنوع من المشاريع "
+                 f"({est['low']:,} - {est['high']:,} ريال)، فممكن نحتاج نقلل الأدوار أو نعدّل الجدول."))
     missing = [x for x in ASK_ORDER if getattr(card, x).status == "missing"]
     if not any(x in CORE for x in missing) or st.turns >= MAX_TURNS:
         for x in missing + (["stage"] if card.stage.status == "missing" else []):
-            _set(card, x, default_for(x, card, st.idea, today), "assumed")
+            _set(card, x, default_for(x, card, st.idea, today, st.budget_estimate), "assumed")
         if card.show_date.value is None or (card.start_date.value and card.show_date.value < card.start_date.value):
             _set(card, "show_date", card.deadline.value, "assumed")  # launch on delivery unless told otherwise
         st.pending_field, st.question, st.quick_replies = None, None, []
@@ -460,7 +661,10 @@ def clarify(llm, st, message: str, today: date) -> bool:
             return _ask_style(st)
         return True
     nxt = missing[0]
-    lang = lang_of(st)
+    if nxt == "budget" and st.budget_estimate:
+        return _ask(st, nxt, *budget_question(st.budget_estimate, lang))
+    if nxt == FUNDING_FIELD:
+        return _ask(st, nxt, *intake_prompt(FUNDING_FIELD, lang))
     q, opts = question_for(nxt, lang)
     # the LLM's phrasing is used only when it respects the UI language (English mode: no Arabic at all)
     ok = (lambda x: not has_ar(x)) if lang == "en" else (lambda x: True)
@@ -468,9 +672,56 @@ def clarify(llm, st, message: str, today: date) -> bool:
         q = out.question.strip()
         if 2 <= len(out.quick_replies) <= 4 and all(ok(x) for x in out.quick_replies):
             opts = out.quick_replies
-    st.pending_field, st.question, st.quick_replies = nxt, q, opts
-    st.history.append({"role": "assistant", "text": q})
-    return False
+    return _ask(st, nxt, q, opts)
+
+
+def clarify(llm, st, message: str, today: date, prs: dict | None = None) -> bool:
+    """One Clarifier turn. Mutates st (card, pending_field, question, quick_replies, notices). Returns True when
+    intake is done. Order: idea -> preliminary fund fit -> practical questions (the budget question carries a grounded
+    estimate, then the funding choice) -> work style. Every text it produces is in the session's UI language."""
+    prs, lang = prs or {}, lang_of(st)
+    st.notices = []
+    st.history.append({"role": "user", "text": message})
+    card, f, t = st.card, st.pending_field, message.strip()
+    if f == STYLE_FIELD:
+        _style_turn(llm, st, message)
+        st.pending_field, st.question, st.quick_replies = None, None, []
+        return True
+    if f == FIT_FIELD and _wants_revise(t):
+        return _ask(st, IDEA_FIELD, *intake_prompt(IDEA_FIELD, lang))
+    if f == FIT_FIELD and _wants_go(t):
+        return _next_step(llm, st, today, prs, None)
+    if f in (FIT_FIELD, IDEA_FIELD):  # a revised idea: screen it again
+        st.idea = t
+        return _intake_idea(llm, st, today, prs)
+    if card.fund_fit.status == "missing" and f is None:  # very first message = the idea
+        return _intake_idea(llm, st, today, prs)
+
+    st.turns += 1
+    out = None
+    if f == FUNDING_FIELD:
+        v = _funding_value(t)
+        if v:
+            _set(card, "funding", v, "known")
+            _notice(st, (FUNDING_ACK_EN if lang == "en" else FUNDING_ACK)[v])
+        else:
+            _set(card, "funding", "undecided", "assumed")
+        return _next_step(llm, st, today, prs, None)
+    if f == "budget" and st.budget_estimate and _accepts_estimate(t):
+        _set(card, "budget", st.budget_estimate["recommended"], "known")
+        return _next_step(llm, st, today, prs, None)
+    quick = _quick_value(f, message, card, today) if f else None
+    if f and quick is not None:
+        _set(card, f, quick, "known")
+    elif f and is_unsure(message):
+        _set(card, f, default_for(f, card, st.idea, today, st.budget_estimate), "assumed")
+        if f == "budget" and st.budget_estimate:
+            _notice(st, f"No worries — I've used the suggested budget of SAR {card.budget.value:,} for now; you can "
+                        "change it later." if lang == "en" else
+                    f"ولا يهمك، اعتمدت الميزانية المقترحة {card.budget.value:,} ريال مبدئياً، وتقدر تعدّلها بعدين.")
+    else:
+        out = _extract(llm, st, message, today, f or next((x for x in ASK_ORDER if getattr(card, x).status == "missing"), None))
+    return _next_step(llm, st, today, prs, out)
 
 
 # ---------------------------------------------------------------- 2. Requirements
@@ -589,6 +840,9 @@ def requirements(llm, st) -> list[Need]:
                 seen.add(c)
                 extra += bool(ds)
                 upd = {"role": c, "sector": ds}
+                if d.phase not in order and not ds:  # tree / timeline labels are keyed by the playbook phases
+                    pb_phase = next((r["phase"] for r in pb.get("typical_roles", []) if r["role"] == c), None)
+                    upd["phase"] = pb_phase or (order[0] if order else d.phase)
                 if ds and d.phase not in order:
                     upd["phase"] = order[0] if order else d.phase
                 kept.append(d.model_copy(update=upd))

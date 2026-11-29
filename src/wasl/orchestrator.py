@@ -1,4 +1,5 @@
 """Explicit state machine: clarifying -> needs_review -> (built | infeasible). All state lives in SessionState."""
+import logging
 import uuid
 from datetime import date, timedelta
 from typing import Literal
@@ -75,6 +76,11 @@ class SessionState(BaseModel):
     events: list[str] = []
     consultation: list[dict] = []           # post-build Advisor chat: {"role": "user"|"assistant", "text": ...}
     advisor_quick_replies: list[str] = []
+    notices: list[str] = []          # assistant messages shown before the next question (fit verdict, acks)
+    budget_estimate: dict = {}       # {"low", "high", "recommended", "roles"} SAR: playbook roles x practitioner prices
+
+
+log = logging.getLogger("wasl.orchestrator")
 
 
 class FlowError(ValueError):
@@ -186,7 +192,7 @@ class Orchestrator:
                              "pinned_by_user": n.id in self._pin_map(st),
                              "why": st.explanations.get(n.id, ""),
                              "backup": L(prs[bk].name) if bk else None})
-            ctx.update(team=team, timeline=[self._timeline_view(x, lang) for x in st.timeline],
+            ctx.update(team=team, timeline=[self._timeline_view(x, lang, st.card.needs) for x in st.timeline],
                        budget_breakdown={"budget": budget, "team_cost": t.total_cost,
                                          "remaining": (budget or 0) - t.total_cost,
                                          "per_role": {m["role"]: m["cost"] for m in team}})
@@ -198,7 +204,12 @@ class Orchestrator:
         return ctx
 
     def _clarify(self, st, text):
-        if agents.clarify(self.llm, st, text, self._today()):
+        try:
+            prs = self.prs
+        except Exception as e:  # no DB yet: the budget estimate falls back to per-role defaults
+            log.warning("practitioners unavailable for the budget estimate: %s", e)
+            prs = {}
+        if agents.clarify(self.llm, st, text, self._today(), prs):
             st.card.needs = agents.requirements(self.llm, st)
             st.status = "needs_review"
             st.events.append("requirements ready for review")
@@ -583,7 +594,7 @@ class Orchestrator:
                          + (f" — backup: {L(prs[bk].name)}" if bk else ""))
         lines += ["", "Timeline:"]
         lines += [f"- {x['phase_en']}: {x['start']} → {x['end']} ({', '.join(x['roles'])})"
-                  for x in (self._timeline_view(x, "en") for x in st.timeline)]
+                  for x in (self._timeline_view(x, "en", st.card.needs) for x in st.timeline)]
         permits = agents.load_playbook(c.sector.value).get("permits", [])
         if permits:
             lines += ["", "Required permits:"] + [f"- {L(p)}" for p in permits]
@@ -594,11 +605,12 @@ class Orchestrator:
 
     # ---------- per-language rendering helpers ----------
     @staticmethod
-    def _timeline_view(x: "TimelineItem", lang: str) -> dict:
+    def _timeline_view(x: "TimelineItem", lang: str, needs: list[Need] = ()) -> dict:
         d = x.model_dump(mode="json")
         d["phase_en"] = agents.PHASES_EN.get(x.phase, x.phase).capitalize()
         if lang == "en":
-            d["roles"] = [tr(r, "en") for r in x.roles]
+            en = {n.role: agents.need_text(n, "en")["role"] for n in needs}
+            d["roles"] = [en.get(r) or tr(r, "en") for r in x.roles]
             d["members"] = [tr(m, "en") for m in x.members]
         return d
 
@@ -662,6 +674,7 @@ class Orchestrator:
                "consultation": st.consultation[-20:], "consultation_count": len(st.consultation),
                "advisor_quick_replies": st.advisor_quick_replies,
                "style_rationale": st.style_rationale,
+               "notices": st.notices, "budget_estimate": st.budget_estimate,
                "deadlines": [{**a, **{k: L(a[k]) for k in ("member", "role", "permit") if a.get(k)}}
                              for a in self.deadlines(st)]}
         if st.status in ("built", "infeasible"):
@@ -700,7 +713,9 @@ class Orchestrator:
                              "location": {**(loc := self._location(p, st.card.city.value, n.id in t.out_of_scope)),
                                           "city": L(loc["city"])},
                              "estimated_cost": fee, "base_cost": c.estimated_cost,
-                             "out_of_scope": t.out_of_scope[n.id].model_dump() if n.id in t.out_of_scope else None,
+                             "out_of_scope": {**(o := t.out_of_scope[n.id].model_dump()),
+                                              "member_city": L(o["member_city"]), "project_city": L(o["project_city"])}
+                                             if n.id in t.out_of_scope else None,
                              "score": c.score,
                              "score_breakdown": c.score_breakdown.model_dump(),
                              "explanation": st.explanations.get(n.id, ""),
@@ -710,5 +725,5 @@ class Orchestrator:
                        project_span={"start": str(ps) if ps else None, "end": str(pe) if pe else None,
                                      "show": str(show) if show else None},
                        permits=[L(x) for x in agents.load_playbook(st.card.sector.value).get("permits", [])],
-                       timeline=[self._timeline_view(x, lang) for x in st.timeline], brief=st.brief)
+                       timeline=[self._timeline_view(x, lang, st.card.needs) for x in st.timeline], brief=st.brief)
         return out

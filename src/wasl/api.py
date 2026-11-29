@@ -131,7 +131,10 @@ def _run(fn, *a, **kw) -> dict:
 def health():
     llm = _orch().llm
     return {"status": "ok", "models_loaded": bool(getattr(app.state, "models_loaded", False)),
-            "llm_configured": bool(getattr(llm, "enabled", True)), "sessions": len(SESSIONS)}
+            "llm_configured": bool(getattr(llm, "enabled", True)), "sessions": len(SESSIONS),
+            # UI languages this backend renders data in: a backend built before English mode lacks this key,
+            # so the frontend can warn that the backend needs a redeploy instead of silently showing Arabic
+            "langs": ["ar", "en"]}
 
 
 @app.get("/api/practitioners")

@@ -26,7 +26,8 @@ const I18N = {
     ld: { start: "أقرأ فكرتك وأحلل المشروع…", msg: "أفهم ردّك…", build: "أبحث في قاعدة الممارسين وأبني أفضل فريق… (قد يأخذ لحظات)",
           wi: "أعيد الحساب…", conc: "أطبّق التنازل وأعيد البناء…", reject: "العضو اعتذر… أبدّله بالبديل",
           card: "أحدّث التواريخ وأعيد حساب الجدول والفريق والمواعيد الحرجة…", lang: "أحوّل المشروع للعربية…" },
-    health: { ok: "● النظام جاهز", cold: "● النماذج غير محمّلة", nollm: " · بدون LLM", down: "● الخادم غير متصل", checking: "… جارِ الفحص" },
+    health: { ok: "● النظام جاهز", cold: "● النماذج غير محمّلة", nollm: " · بدون LLM", down: "● الخادم غير متصل", checking: "… جارِ الفحص",
+      oldApi: "● الخادم قديم: بدون وضع الإنجليزي", oldApiTip: "نسخة الخادم المنشورة أقدم من وضع اللغة الإنجليزية، فالبيانات تظهر بالعربي. أعد نشر الخادم." },
     FIELDS: { sector: "المجال", fund_fit: "الملاءمة للصندوق", stage: "المرحلة", budget: "الميزانية", funding: "التمويل", city: "المدينة", start_date: "تاريخ البدء", deadline: "التسليم",
               show_date: "تاريخ يوم العرض الرسمي", style: "طابع العمل" },
     dl: { empty: "تظهر هنا تلقائياً المواعيد الحرجة (التصاريح، توفر الفريق، يوم العرض) بمجرد تحديد التواريخ والفريق.", n: "{n} حرجة",
@@ -100,7 +101,8 @@ const I18N = {
     ld: { start: "Reading your idea and analysing the project…", msg: "Understanding your reply…", build: "Searching practitioners and building the best team… (may take a moment)",
           wi: "Recalculating…", conc: "Applying the concession and rebuilding…", reject: "Member declined… swapping in the backup",
           card: "Updating dates and recalculating schedule, team and critical deadlines…", lang: "Switching the project to English…" },
-    health: { ok: "● System ready", cold: "● Models not loaded", nollm: " · no LLM", down: "● Server offline", checking: "… checking" },
+    health: { ok: "● System ready", cold: "● Models not loaded", nollm: " · no LLM", down: "● Server offline", checking: "… checking",
+      oldApi: "● Outdated backend: no English mode", oldApiTip: "The deployed backend predates English mode, so chat, tree and report data stay in Arabic. Redeploy the backend." },
     FIELDS: { sector: "Sector", fund_fit: "Fund fit", stage: "Stage", budget: "Budget", funding: "Funding", city: "City", start_date: "Start date", deadline: "Deadline",
               show_date: "Official show / launch date", style: "Work style" },
     dl: { empty: "Critical deadlines (permits, team availability, show day) appear here automatically once dates and the team are set.", n: "{n} critical",
@@ -269,6 +271,8 @@ async function setLang(l) {
   applyStatic(); renderHealth();
   if (S) {  // tell the backend at once: questions, chips, team, explanations, brief and report switch language
     renderView(S);
+    while (busy) await new Promise((ok) => setTimeout(ok, 100));  // never drop the switch while a request is in flight
+    if (LANG !== l) return;
     const r = await api(`/api/sessions/${S.session_id}/lang`, { lang: l }, T("ld.lang"));
     if (r && LANG === l) {
       S = r;
@@ -1222,6 +1226,10 @@ function renderHealth() {
   if (!HEALTH) { el.className = "pill bg-white border border-danger text-danger me-2"; el.textContent = T("health.down"); return; }
   el.className = "pill me-2 " + (HEALTH.models_loaded ? "bg-ok-soft text-ok" : "bg-accent-soft text-accent");
   el.textContent = (HEALTH.models_loaded ? T("health.ok") : T("health.cold")) + (HEALTH.llm_configured ? "" : T("health.nollm"));
+  el.title = "";
+  if (LANG === "en" && !(HEALTH.langs || []).includes("en")) {  // backend built before English mode: say so instead of silently showing Arabic
+    el.className = "pill bg-white border border-danger text-danger me-2"; el.textContent = T("health.oldApi"); el.title = T("health.oldApiTip");
+  }
 }
 (async function health() {
   try { HEALTH = await (await fetch("/api/health")).json(); } catch { HEALTH = null; }
