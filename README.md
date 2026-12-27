@@ -203,7 +203,7 @@ This deploys the last commit and then checks `/api/health`. Add `-DryRun` to lis
 
 ## Team
 
-- **Khaled Almuqbil**
+- **Khaled Almogbil**
 - **Nawaf Alsaab**
 - **Osama Almuzairi**
 
